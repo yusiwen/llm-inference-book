@@ -466,6 +466,14 @@
   },
   {
    "pages": [
+    "appendix/home"
+   ],
+   "path": "src/block.rs",
+   "resolved": true,
+   "symbol": "BlockQ4_0"
+  },
+  {
+   "pages": [
     "ch 20"
    ],
    "path": "src/config.rs",
@@ -981,6 +989,14 @@
    "path": "src/quants/dot_q4_0.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "appendix/home"
+   ],
+   "path": "src/quants/dot_q4_0.rs",
+   "resolved": true,
+   "symbol": "dot_q4_0_q8_0"
   },
   {
    "pages": [

@@ -4,7 +4,7 @@
 
 This is a build book, not a survey. It takes you from a quantized file on disk to a serving engine that answers requests on the CPU, on Apple silicon and on an NVIDIA GPU - and it makes you write each part yourself, in your own tree, with one real engine open beside you as the reference.
 
-> **This build**: the frame is finished and the prose is starting. Part 0 and Chapters 1-9 are written; the other twenty chapters are still stubs - the outline, the lesson checklists and the acceptance criteria exist, the prose does not - and 10 of the 46 planned figures are drawn, in Chapters 1-9. What *is* finished is the shape of the book, [the build ladder](appendix/build-ladder.md), the [reference machines](appendix/machines.md), the [reference index](appendix/references.md) and [the audit](appendix/cuda-docs-audit.md) of the documentation this book follows.
+> **This build**: the frame is finished and most of the prose is written. Part 0 and Chapters 1-26 are written; Chapters 27, 28 and 29 are still stubs - the outline, the lesson checklists and the acceptance criteria exist, the prose does not - and 49 of the 59 planned figures are drawn. What *is* finished is the shape of the book, [the build ladder](appendix/build-ladder.md), the [reference machines](appendix/machines.md), the [reference index](appendix/references.md) and [the audit](appendix/cuda-docs-audit.md) of the documentation this book follows.
 
 The reference engine is **minfer**, a pure-Rust inference engine with no machine-learning framework underneath it: every kernel is hand-written, from the AVX2 and NEON dot products to the CUDA matmuls. This book describes minfer at the commit recorded on [the baseline page](appendix/baseline.md), and every code pointer in it is a file plus a symbol, not a line number, because line numbers move.
 
@@ -45,7 +45,7 @@ You are in the right place if:
 1. **Straight through.** The six parts are a ladder: each chapter's build step assumes the previous one compiles.
 2. **As a checklist.** Every chapter ends with a deliverable and a "how you know you passed" list. Reading is not finishing; shipping the deliverable is.
 3. **As a checklist of what exists.** [The build ladder](appendix/build-ladder.md) lists the 30 steps, what each produces, and what breaks if it is skipped, with [the reference machines](appendix/machines.md) that every number in the book was taken on beside it.
-4. **As an index.** [The decision map](appendix/adr-map.md) links 82 architecture decision records to the chapters that use them, [the reference index](appendix/references.md) files every paper, book and manual the book sends you to, and the [glossary](appendix/glossary.md) is the backstop for any term.
+4. **As an index.** [The decision map](appendix/adr-map.md) links 82 architecture decision records to the chapters that use them, [the reference index](appendix/references.md) files every paper, book and manual the book sends you to, the [glossary](appendix/glossary.md) is the backstop for any term, and [One Run by the Numbers](appendix/one-run-by-the-numbers.md) is the whole path once, on a toy model small enough to check by hand.
 
 The compute tier on each chapter is honest about what hardware it needs: ✅ runs on any laptop, ⚠️ needs the hardware named in the chapter, ❌ is not used in this book at all.
 

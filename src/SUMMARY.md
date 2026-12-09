@@ -57,6 +57,7 @@
 
 # Appendix
 
+- [One Run by the Numbers](appendix/one-run-by-the-numbers.md)
 - [Writing and Formatting Rules](appendix/conventions.md)
 - [The minfer Baseline](appendix/baseline.md)
 - [The Reference Machines](appendix/machines.md)

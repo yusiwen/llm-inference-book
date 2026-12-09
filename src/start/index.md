@@ -18,6 +18,8 @@ Four things have to exist before Chapter 1 is worth reading:
 
 That is the setup. It should take an afternoon, and most of the afternoon is the model download.
 
+If the shapes are still abstract when Chapter 1 arrives, read the appendix's [One Run by the Numbers](../appendix/one-run-by-the-numbers.md) first: it runs the whole path once on a model small enough to check with a pen, and names the chapter that owns each step on the way.
+
 The rest of this page is the contract you are agreeing to, the machines and files to pick, the tree to create, the notes file to keep - and a routing map so that the other twenty-nine chapters are a reference you can enter anywhere, not a novel you must read in order.
 
 ## What you'll be able to do
@@ -222,7 +224,7 @@ Read straight through if you are new to this; the six parts are a ladder and eac
 
 | If you are stuck on... | Read |
 |---|---|
-| "What is actually happening when I run a model?" | [Chapter 1](../01-one-token-at-a-time/index.md) |
+| "What is actually happening when I run a model?" | [Chapter 1](../01-one-token-at-a-time/index.md), and [the toy run in the appendix](../appendix/one-run-by-the-numbers.md) if the shapes are still abstract |
 | "How do I even read this file?" | [Chapter 2](../02-the-file-is-the-model/index.md), [3](../03-tensors-strides-and-bytes/index.md), [4](../04-quantized-blocks-the-base-formats/index.md) |
 | "Why is my multiplication wrong, or slow?" | [Chapters 6-8](../06-the-dot-product-contract/index.md) |
 | "Why is the output garbage?" | [Chapters 9-10](../09-vector-ops-and-precision/index.md), [11-13](../11-the-tokenizer/index.md) |

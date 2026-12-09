@@ -68,6 +68,8 @@ tokenizer.decode(&ids)                                  // Chapter 11, byte-exac
 
 Every later chapter replaces one line of that while keeping the loop's shape. Chapter 2 turns `model` from a placeholder into something that reads a file. Chapter 10 gives it attention. Chapter 14 rewrites how it dispatches. Chapter 20 gives it cancellation, streaming and a session. Chapter 29 puts several of them behind a socket.
 
+If those shapes are still abstract, [One Run by the Numbers](../appendix/one-run-by-the-numbers.md) runs exactly this loop once on a model of eight dimensions, with every intermediate number written out.
+
 The loop looks stateless - `forward(ids)` - but it is not, and this is the second thing beginners trip over: **the model function is stateless, so the engine must carry the state.** Three pieces, and each exists because recomputing what it holds would cost more than storing it.
 
 **State 1: the KV cache.** Attention needs, for every token produced so far, the key and value vectors that token's layer computed. Without a cache, producing token 300 of a context would recompute the keys and values of the first 299 tokens at every step. With a cache, each token's keys and values are computed once and read thereafter. The size is worth computing now, because it is the first number in this book that grows with the conversation (arithmetic on stated assumptions):

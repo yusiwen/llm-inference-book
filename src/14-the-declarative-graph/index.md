@@ -22,7 +22,9 @@ redesign - is this the same graph as last step, so can I skip building it?
 
 This chapter measures that structure on a real model: **443 nodes** for a prefill, **440** for a decode, built
 once each and reused for every token after. Every number below was read out of the engine's own per-node trace,
-the same file its visualizer draws.
+the same file its visualizer draws. If you want the list at a size you can hold in your head first,
+[One Run by the Numbers](../appendix/one-run-by-the-numbers.md) draws one pre-norm layer as the twelve nodes a
+toy model emits, and says what the real count adds on top.
 
 ## What you'll be able to do
 
