@@ -1,10 +1,10 @@
 # Figure plan
 
-> **Status**: in progress - **49 of 59 figures drawn**. This file is repository material, not book content: it is the drawing order and the acceptance test, and it never appears in the built site.
+> **Status**: in progress - **50 of 60 figures drawn**. This file is repository material, not book content: it is the drawing order and the acceptance test, and it never appears in the built site.
 > **Rule**: a figure must be cheaper to author than the paragraph it replaces, and must carry a claim the prose cannot make as quickly. A diagram nobody remembers is a table.
 > **Ship rule**: a chapter's P0 figures are written *with* the chapter, in the same sitting, and are part of what "the chapter is drafted" means - a stub may have none, a `draft` may not owe a P0. P1 figures are added when the chapter is revised, or dropped.
 
-59 figures across the 28 pages that have figures: **45 core (P0)** and **14 supporting (P1)**. P1 figures are drawn only after every P0 exists; a P1 that never gets drawn costs nothing, because its lesson is written to stand without it.
+60 figures across the 28 pages that have figures: **46 core (P0)** and **14 supporting (P1)**. P1 figures are drawn only after every P0 exists; a P1 that never gets drawn costs nothing, because its lesson is written to stand without it.
 
 ## How a figure is built here (and why)
 
@@ -35,7 +35,7 @@ A figure is a claim. Until a chapter measures something, every number in a figur
 
 ### Appendix · One run by the numbers
 
-> This page is number **30** in the book's own numbering - it is the first of the appendix pages, and mdBook numbers them on from the last chapter - so its figures take the `30` series and their files the `30-` prefix. Two things to know if the appendix order changes: every later appendix page moves up one number with it, and the figure numbers move by re-naming the eight files (the caption is checked against the file prefix, so the two can never drift apart silently). The eight files were drawn for the reference project's walkthrough first and carried over with the page; one of them changed on the way in - the space mark is a `_` rather than the byte-level glyph, because this book's prose and figures are ASCII plus Latin-1 (the same rule Figure 11.1 follows, and gate step 2 checks it). In the page itself, two vector rows that had been an aligned monospace block became tables, because `sketch-probe` reads three aligned rows as a ledger drawn with spaces.
+> This page is number **30** in the book's own numbering - it is the first of the appendix pages, and mdBook numbers them on from the last chapter - so its figures take the `30` series and their files the `30-` prefix. Two things to know if the appendix order changes: every later appendix page moves up one number with it, and the figure numbers move by re-naming the eight files (the caption is checked against the file prefix, so the two can never drift apart silently). The nine files were drawn for the reference project's walkthrough first and carried over with the page - `30-rope.svg` in the second pass, when the walkthrough's attention turned out to be position-blind without it; one of them changed on the way in - the space mark is a `_` rather than the byte-level glyph, because this book's prose and figures are ASCII plus Latin-1 (the same rule Figure 11.1 follows, and gate step 2 checks it). In the page itself, two vector rows that had been an aligned monospace block became tables, because `sketch-probe` reads three aligned rows as a ledger drawn with spaces.
 
 | Fig | File | Pri | Shape | Lesson | What it teaches (the aria-label draft) |
 |---|---|---|---|---|---|
@@ -43,10 +43,11 @@ A figure is a claim. Until a chapter measures something, every number in a figur
 | 30.2 | `30-text-to-ids.svg` | P0 | ladder | §3 · text to ids | Text to ids at toy size: the pre-tokenizer cuts the prompt into three pieces, each piece is rebuilt from characters by the merge loop, and each surviving piece is looked up in the eight-entry vocabulary. The leading space is drawn as `_`. |
 | 30.3 | `30-quantized-weights.svg` | P0 | byte map | §4 · the weights | The weight row and the activation row quantized: one scale per row, an integer per value, the stored bytes, and the integer dot that scales back to the same answer the f32 rows give. |
 | 30.4 | `30-one-layer-as-nodes.svg` | P0 | graph | §5 · one layer | One pre-norm layer as the builder emits it: twelve nodes from the first norm to the final residual, each with the toy shape it produces. |
-| 30.5 | `30-attention.svg` | P0 | matrix | §6 · attention | Attention at toy size for one head: the three by three score matrix scaled by the square root of the head dimension, the causal mask blocking future positions, the softmax weights per row, and the weighted sum of the value rows that gives position two its output. |
-| 30.6 | `30-kv-rows.svg` | P0 | grid | §7 · the KV rows | The two KV regions of the toy layer: the prefill filled rows 0-2, the first decode step writes row 3 at the position the graph carries, and attention reads the contiguous range 0 to 3. |
-| 30.7 | `30-ffn-and-logits.svg` | P0 | flow | §8 · the FFN and logits | The FFN and the output projection at toy size: the two 8-to-16 projections, the SwiGLU product, the projection back to 8, the residual, the final norm, and the eight scores that end in a prediction. |
-| 30.8 | `30-sampler-and-loop.svg` | P0 | loop | §9 · sampler and loop | The sampler and the loop at toy size: softmax over the eight scores, top-k keeping three, the greedy pick, and three decode steps that reuse one graph and write one KV row each. |
+| 30.5 | `30-rope.svg` | P0 | rotation | §6 · RoPE | Rotary position embedding at toy size: each position turns the two dimension pairs of a head by 90 and 45 degrees per step, so the query and key vectors change with position, and the attention score between two tokens stops being a function of their contents alone. |
+| 30.6 | `30-attention.svg` | P0 | matrix | §6 · attention | Attention at toy size for one head: the three by three score matrix scaled by the square root of the head dimension, the causal mask blocking future positions, the softmax weights per row, and the weighted sum of the value rows that gives position two its output. |
+| 30.7 | `30-kv-rows.svg` | P0 | grid | §7 · the KV rows | The two KV regions of the toy layer: the prefill filled rows 0-2, the first decode step writes row 3 at the position the graph carries, and attention reads the contiguous range 0 to 3. |
+| 30.8 | `30-ffn-and-logits.svg` | P0 | flow | §8 · the FFN and logits | The FFN and the output projection at toy size: the two 8-to-16 projections, the SwiGLU product, the projection back to 8, the residual, the final norm, and the eight scores that end in a prediction. |
+| 30.9 | `30-sampler-and-loop.svg` | P0 | loop | §9 · sampler and loop | The sampler and the loop at toy size: softmax over the eight scores, top-k keeping three, the greedy pick, and three decode steps that reuse one graph and write one KV row each. |
 
 ### Part 0 · Before you start
 
