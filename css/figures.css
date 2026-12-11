@@ -20,9 +20,19 @@
   height: auto;
 }
 
-/* Captions are ordinary markdown italics right after a figure; keep them tight to it. */
+/* Captions are ordinary markdown italics right after a figure; keep them tight to it.
+ *
+ * The colour is `--fg`, never `--sidebar-fg`. `--sidebar-fg` is the colour of text on
+ * the sidebar, and the `rust` theme makes the sidebar dark while the page is light:
+ * there `--sidebar-fg` is `#c8c9db`, which on that theme's `#e1e1db` page is 1.25:1 -
+ * the caption is blank paper. `--fg` is the page's own text colour in every theme
+ * (`#262625` on rust, 11.5:1 on the same page), so it is the one that is safe; the
+ * opacity keeps it a shade quieter than the prose without turning it invisible in the
+ * light themes. The figures themselves follow the same rule for their secondary labels.
+ */
 .book-figure + p em:only-child {
-  color: var(--sidebar-fg);
+  color: var(--fg);
+  opacity: 0.9;
   font-size: 0.86em;
   line-height: 1.5;
 }

@@ -47,6 +47,17 @@ echo "== 4. figures: structure, theme classes, geometry, captions (figcheck --st
 # runs, so it must stay self-contained (stdlib Python only, no toolchain).
 python3 scripts/figcheck.py --root . --strict
 
+# figcheck reads the SVGs; the caption under a figure is an ordinary markdown italic paragraph and its
+# colour lives in css/figures.css, where no SVG check can see it. That colour must be --fg: --sidebar-fg
+# is the sidebar's own text colour, and the rust theme makes the sidebar dark while the page is light, so
+# a caption in it sits at 1.25:1 (#c8c9db on #e1e1db) - on that theme the caption is blank paper. Same
+# class of defect as a literal figure colour: invisible in the theme the author was reading in.
+if rg -n -- 'var\(--sidebar-fg' css/figures.css src/figures/; then
+  echo "FAIL: figure text uses --sidebar-fg; use var(--fg) with an opacity (see css/figures.css)" >&2
+  exit 1
+fi
+echo "clean (figure text follows --fg, not the sidebar's colour)"
+
 echo
 echo "== 5. display maths: every block wrapped =="
 blocks=$(( $( { rg -N -o '^\$\$$' -g '*.md' src/ || true; } | wc -l | tr -d ' ') / 2 ))
