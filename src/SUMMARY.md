@@ -64,6 +64,7 @@
 - [The Build Ladder](appendix/build-ladder.md)
 - [The Decision Map](appendix/adr-map.md)
 - [The Reference Index](appendix/references.md)
+- [Formula Index](appendix/formulas.md)
 - [Measurements](appendix/measurements.md)
 - [How Every Number Was Produced](appendix/provenance.md)
 - [Audit: the CUDA tutorial against this commit](appendix/cuda-docs-audit.md)
