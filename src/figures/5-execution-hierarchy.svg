@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 362" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="The four execution levels nested: grid, block on one SM, warp of 32 lanes, thread with its own registers; beside them the three verbs - blocks are placed, warps are switched, nothing in a grid synchronises.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 11px; opacity: .9; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+    .g-box  { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .75; }
+    .fig-a-a { fill: #4d86b8; fill-opacity: .55; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-b { fill: #3f7f76; fill-opacity: .40; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-c { fill: #8f7ad1; fill-opacity: .32; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-d { fill: #8a6a10; fill-opacity: .30; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-used { fill: #4d86b8; fill-opacity: .55; }
+    .fig-a-idle { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: .7; opacity: .8; }
+    .fig-a-hot { stroke: #b85c4d; stroke-width: 1.5; fill: none; }
+  </style>
+  <text class="g-cap" x="24" y="24">FOUR LEVELS, THREE VERBS</text>
+  <text class="g-s" x="24" y="44">each level is a different piece of hardware, so each one is a different claim</text>
+  <rect class="g-box" x="24" y="64" width="512" height="218" rx="3"/>
+  <text class="g-lbl" x="36" y="82">grid</text>
+  <text class="g-m" x="68" y="82">every block of one launch</text>
+  <rect class="g-box" x="48" y="90" width="464" height="166" rx="3"/>
+  <text class="g-lbl" x="60" y="108">block</text>
+  <text class="g-m" x="98" y="108">one SM, up to 1024 threads</text>
+  <rect class="g-box" x="72" y="116" width="416" height="114" rx="3"/>
+  <text class="g-lbl" x="84" y="134">warp</text>
+  <text class="g-m" x="116" y="134">32 lanes, one instruction</text>
+  <rect class="g-box" x="96" y="142" width="368" height="62" rx="3"/>
+  <text class="g-lbl" x="108" y="160">thread</text>
+  <text class="g-m" x="152" y="160">its own registers; the unit you write</text>
+  <text class="g-m" x="36" y="274">no barrier across these: blocks in a grid never meet</text>
+  <rect class="fig-a-a" x="556" y="64" width="230" height="70" rx="2"/>
+  <text class="g-lbl" x="568" y="82">placed</text>
+  <text class="g-m" x="568" y="98">blocks land on one SM and never</text>
+  <text class="g-m" x="568" y="111">migrate; the order across blocks</text>
+  <text class="g-m" x="568" y="124">is not promised</text>
+  <rect class="fig-a-b" x="556" y="140" width="230" height="70" rx="2"/>
+  <text class="g-lbl" x="568" y="158">switched</text>
+  <text class="g-m" x="568" y="174">a stalled warp costs nothing to</text>
+  <text class="g-m" x="568" y="187">leave: its registers are already</text>
+  <text class="g-m" x="568" y="200">there</text>
+  <rect class="fig-a-d" x="556" y="216" width="230" height="70" rx="2"/>
+  <text class="g-lbl" x="568" y="234">never</text>
+  <text class="g-m" x="568" y="250">blocks in a grid share no</text>
+  <text class="g-m" x="568" y="263">barrier; a kernel boundary is the</text>
+  <text class="g-m" x="568" y="276">portable one</text>
+  <line class="g-rule" x1="24" y1="298" x2="786" y2="298"/>
+  <text class="g-m" x="24" y="314">A wave is the grid divided by what the device holds at once. One block more than a whole wave costs a second</text>
+  <text class="g-m" x="24" y="328">wave in elapsed time, which is why 48 blocks finish in half the time of 49 on a device that holds 48 - the</text>
+  <text class="g-m" x="24" y="342">arithmetic Chapter 22 turns into a launch sheet.</text>
+</svg>

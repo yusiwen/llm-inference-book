@@ -113,6 +113,9 @@ A figure is a claim. Until a chapter measures something, every number in a figur
 
 | Fig | File | Pri | Shape | Lesson | What it teaches (the aria-label draft) |
 |---|---|---|---|---|---|
+| 5.1 | `5-sm-anatomy.svg` | P0 | stack | L2 | One SM: four partitions with a warp scheduler each, over one register file and one L1/shared array - and the two arrays that cap how many warps can be resident at all. |
+| 5.2 | `5-execution-hierarchy.svg` | P0 | grid | L3 | The four levels nested - grid, block on one SM, warp, thread - beside the three verbs: blocks are placed, warps are switched, and nothing in a grid synchronises. |
+| 5.3 | `5-memory-ladder.svg` | P0 | ladder | L4 | One 32-lane request at three strides: four sectors and no waste, eight sectors and half of it thrown away, thirty-two sectors for the same useful bytes - then the line hashed across partitions behind a crossbar. |
 | 21.1 | `21-four-layers.svg` | P0 | stack | L1 | The four layers every backend has - runtime, launch, kernels, executor - drawn for CPU, Metal and CUDA, with the only polymorphic layer marked. |
 | 22.1 | `22-memory-hierarchy.svg` | P0 | stack | L3 | The GPU memory hierarchy from registers to device memory with the cost of each level, and the levels a decode kernel actually touches. |
 | 22.2 | `22-access-patterns.svg` | P0 | grid | L4 | Three warps reading the same 32 values - coalesced, strided, diverged - and the memory transactions each one costs. |
@@ -163,7 +166,7 @@ Then, because the build cannot see any of it: open the page, switch every shippe
 
 | Quantity | Value | How |
 |---|---|---|
-| Planned figures | 51 | this file |
-| Drawn | 26 | `ls src/figures/*.svg \| wc -l` |
-| Pages that will carry at least one figure | 30 | every page in the table above |
-| Chapters with no figure | 0 | the five-lesson chapters were checked one by one; a chapter only appears here where its shape is the lesson |
+| Planned figures | 63 | this file, one row per figure |
+| Drawn | 53 | `ls src/figures/*.svg \| wc -l` |
+| Pages that will carry at least one figure | 28 | `rg -l 'include ../figures/' src --glob '*.md' \| wc -l` |
+| Chapters with no figure | 3 | 27, 28 and 29 are stubs: their rows above are planned, not drawn |

@@ -76,6 +76,10 @@ Four resources inside the SM decide what a kernel can be:
 - **The tensor cores.** Per-processing-block units that multiply small matrices in one instruction - 16 by 16 by 16 on the f16 path in Chapter 24. They are not faster versions of the ordinary lanes; they change the arithmetic intensity at which a kernel is bound by compute at all, which is why the matmul ladder in Chapter 24 has a rung that only becomes reachable once they exist.
 - **The issue width behind all of it.** Instructions per cycle, not threads, is what the SM spends; occupancy is how the scheduler keeps that issue width fed while some warps wait.
 
+<figure class="book-figure">{{#include ../figures/5-sm-anatomy.svg}}</figure>
+
+*Figure 5.1 - one SM: four partitions with a warp scheduler each, above one register file and one L1/shared array - the two shared arrays that cap how much work can be resident at all.*
+
 Put the two halves together and you get the number that decides every kernel's shape - the **ridge point**, where the machine's arithmetic and its bandwidth run out at the same moment:
 
 <div class="math-display">
@@ -95,6 +99,10 @@ The four levels are not four names for one thing; each is handled by different h
 - **Blocks are placed.** A block runs entirely on one SM, from its first instruction to its last; it is never migrated. The device's block scheduler hands blocks to SMs as they free up, in an order nobody promises. That is why a kernel must not depend on which block ran first, and why the grid size you compute is a *request* - `ceil(n / threads)` - not a schedule.
 - **Warps are switched.** When a warp stalls on a load, the SM's scheduler issues from another resident warp the next cycle. The switch costs nothing worth counting because the stalled warp's registers are already there, and this is the entire mechanism behind "latency hiding". Occupancy is the name for having enough warps to switch to.
 - **Nothing in a grid is synchronised.** `__syncthreads()` is a barrier across one block. There is no built-in barrier across blocks: a kernel boundary is the portable one, and a grid-wide barrier needs a cooperative launch. Every reduction, every counter and every "one block writes, another reads" design has to be built around this, which is where atomic operations enter.
+
+<figure class="book-figure">{{#include ../figures/5-execution-hierarchy.svg}}</figure>
+
+*Figure 5.2 - the four levels nested, and the three verbs that are not interchangeable: placement, switching, and the absence of a grid-wide barrier.*
 
 Then the arithmetic that makes the hierarchy visible even before you profile. If the device runs some number of blocks at once - 48 SMs times the blocks each can hold - then a grid of one more than a whole number of waves costs a second wave for the work of one block, and the tail is as expensive as the whole last wave in elapsed time. On 48 SMs, a grid of 49 blocks of one-wave size takes two full waves; a grid of 48 does not. Chapter 22's arithmetic turns that into `blocks x threads_per_block` and reads it off the launch sheet, and it is the first thing to check when a kernel is slower than its byte count says it should be.
 
@@ -138,6 +146,10 @@ Worked twice, both with 32 lanes and four-byte values, so the only variable is t
 - Stride 1 (contiguous): the lanes span 128 bytes, every byte used, four sectors, no waste. This is Chapter 22's coalesced arm.
 - Stride 2 (every second float): the lanes span 256 bytes but use 128, so eight sectors are touched and half the traffic is thrown away - while every request is still *coalesced*, in the only sense that word has: the lanes' addresses are contiguous **within** their sectors.
 - Stride 8 (every eighth float): 32 lanes span 1,024 bytes, one lane per sector, and the useful fraction is one eighth.
+
+<figure class="book-figure">{{#include ../figures/5-memory-ladder.svg}}</figure>
+
+*Figure 5.3 - the same 32-lane request at three strides: sectors touched, and the traffic fetched and thrown away - then the line itself, hashed across partitions behind a crossbar.*
 
 Which is the distinction this page exists to make: **"coalesced" is a claim about requests, "full sectors" is a claim about traffic, and they are not the same claim.** Chapter 22's kernels are contiguous and equal-width, so both are true there and the difference never shows; the moment a stride, a byte-packed block (18 bytes for 32 weights, Chapter 4) or a row whose length is not a multiple of 32 bytes arrives, the second claim is what the bandwidth sees.
 

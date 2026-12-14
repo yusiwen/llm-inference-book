@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 372" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="Three strides over 32 lanes: contiguous uses four sectors with no waste, stride two touches eight sectors for the same useful bytes, stride eight touches thirty-two; below, a line of four sectors is hashed across memory partitions behind a crossbar.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 11px; opacity: .9; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+    .g-box  { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .75; }
+    .fig-a-a { fill: #4d86b8; fill-opacity: .55; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-b { fill: #3f7f76; fill-opacity: .40; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-c { fill: #8f7ad1; fill-opacity: .32; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-d { fill: #8a6a10; fill-opacity: .30; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-used { fill: #4d86b8; fill-opacity: .55; }
+    .fig-a-idle { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: .7; opacity: .8; }
+    .fig-a-hot { stroke: #b85c4d; stroke-width: 1.5; fill: none; }
+  </style>
+  <text class="g-cap" x="24" y="24">WHAT A REQUEST ACTUALLY MOVES</text>
+  <text class="g-s" x="24" y="44">a request is rounded up to whole sectors: half a sector used is a whole sector paid for</text>
+  <text class="g-lbl" x="24" y="78">stride 1</text>
+  <text class="g-m" x="24" y="92">contiguous</text>
+  <text class="g-m" x="24" y="106">4 sectors, nothing wasted</text>
+  <rect class="fig-a-idle" x="200" y="66" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="200.8" y="66.8" width="15.4" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="218" y="66" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="218.8" y="66.8" width="15.4" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="236" y="66" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="236.8" y="66.8" width="15.4" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="254" y="66" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="254.8" y="66.8" width="15.4" height="20.4" rx="1"/>
+  <text class="g-lbl" x="24" y="122">stride 2</text>
+  <text class="g-m" x="24" y="136">every second value</text>
+  <text class="g-m" x="24" y="150">8 sectors, half wasted</text>
+  <rect class="fig-a-idle" x="200" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="200.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="218" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="218.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="236" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="236.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="254" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="254.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="272" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="272.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="290" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="290.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="308" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="308.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="326" y="110" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="326.8" y="110.8" width="7.7" height="20.4" rx="1"/>
+  <text class="g-lbl" x="24" y="166">stride 8</text>
+  <text class="g-m" x="24" y="180">every eighth value</text>
+  <text class="g-m" x="24" y="194">32 sectors, same bytes</text>
+  <rect class="fig-a-idle" x="200" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="200.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="218" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="218.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="236" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="236.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="254" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="254.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="272" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="272.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="290" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="290.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="308" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="308.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="326" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="326.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="344" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="344.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="362" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="362.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="380" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="380.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="398" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="398.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="416" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="416.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="434" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="434.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="452" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="452.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="470" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="470.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="488" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="488.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="506" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="506.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="524" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="524.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="542" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="542.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="560" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="560.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="578" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="578.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="596" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="596.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="614" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="614.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="632" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="632.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="650" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="650.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="668" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="668.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="686" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="686.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="704" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="704.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="722" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="722.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="740" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="740.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <rect class="fig-a-idle" x="758" y="154" width="17" height="22" rx="1"/>
+  <rect class="fig-a-used" x="758.8" y="154.8" width="1.9" height="20.4" rx="1"/>
+  <path class="fig-a-hot" d="M200 60 L200 56 L271 56 L271 60"/>
+  <text class="g-m" x="282" y="60">one 128-byte line = four sectors</text>
+  <line class="g-rule" x1="24" y1="206" x2="786" y2="206"/>
+  <text class="g-lbl" x="24" y="228">and the line itself goes somewhere</text>
+  <rect class="fig-a-c" x="24" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="30" y="254">line 0</text>
+  <rect class="fig-a-d" x="84" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="90" y="254">line 1</text>
+  <rect class="fig-a-c" x="144" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="150" y="254">line 2</text>
+  <rect class="fig-a-d" x="204" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="210" y="254">line 3</text>
+  <rect class="fig-a-c" x="264" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="270" y="254">line 4</text>
+  <rect class="fig-a-d" x="324" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="330" y="254">line 5</text>
+  <rect class="fig-a-c" x="384" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="390" y="254">line 6</text>
+  <rect class="fig-a-d" x="444" y="240" width="56" height="20" rx="1"/>
+  <text class="g-m" x="450" y="254">line 7</text>
+  <text class="g-m" x="516" y="254">neighbouring lines land on different slices</text>
+  <text class="g-m" x="24" y="290">The address of a line is hashed across L2 slices and memory partitions, and a crossbar with finite ports per cycle</text>
+  <text class="g-m" x="24" y="305">joins them to the multiprocessors. That hash is not published, which is why a stride can look perfect request by</text>
+  <text class="g-m" x="24" y="320">request and still pile its traffic onto one partition - the second thing sector counters in ncu let you see.</text>
+  <text class="g-m" x="24" y="344">Coalesced is a claim about requests. Full sectors is a claim about traffic. This chapter's kernels make both true.</text>
+</svg>
