@@ -40,6 +40,8 @@
 
 # Part 5 · Devices
 
+- [The machine, before the API](part5-devices/index.md)
+
 - [Chapter 21 · Metal: The First Backend](21-metal-the-first-backend/index.md)
 - [Chapter 22 · CUDA I: What Kind of Machine a GPU Is](22-cuda-the-machine/index.md)
 - [Chapter 23 · CUDA II: The Rust-CUDA Seam](23-cuda-the-rust-seam/index.md)

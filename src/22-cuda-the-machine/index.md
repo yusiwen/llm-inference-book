@@ -3,7 +3,7 @@
 > - **Compute tier**: ⚠️ needs an NVIDIA GPU with a toolkit (the DGX Spark in this book's notes, or rented time); the toys run anywhere with `nvcc`
 > - **Status**: written - the launch sheet is measured on a GB10 by `scripts/cuda/launch_sheet.cu`, predictions included and two of them deliberately written to be slow; what is *not* here is the Rust seam (Chapter 23) or the kernels that carry a model (Chapter 24)
 > - **Build step S22**: A compiled and run kernel of your own: vector add, then a branch-divergent variant you can explain, with the launch arithmetic written down first.
-> - **Rule of this book**: This chapter is the machine model and the first kernel. The Rust seam is Chapter 23, the kernel families are Chapter 24, attention and graphs are Chapter 25, the campaign is Chapter 26.
+> - **Rule of this book**: This chapter is the machine model and the first kernel. The Rust seam is Chapter 23, the kernel families are Chapter 24, attention and graphs are Chapter 25, the campaign is Chapter 26. The device vocabulary itself - SM, warp, block, grid, sector, partition - is [Part 5's opening page](../part5-devices/index.md); what this chapter adds is what each of those levels costs *on this machine*, measured.
 
 ## First, the gist
 
@@ -87,13 +87,9 @@ The machine in this chapter's measurements is *almost* simpler, and the differen
 
 ### Lesson 2 · Threads, warps, blocks, grids: the arithmetic you write down first
 
-A launch is three numbers - threads per block, blocks per grid, registers per thread - and everything else follows from them.
+A launch is three numbers - threads per block, blocks per grid, registers per thread - and everything else follows from them. What those three numbers are *made of* is [Part 5's opening page](../part5-devices/index.md)'s subject: an SM runs blocks, a block is up to 1,024 threads on one SM, a warp is 32 threads and is what the scheduler switches between, and a grid is every block of the launch in no promised order. This lesson is the arithmetic that turns them into a prediction.
 
-- A **warp** is 32 threads. It is the unit of scheduling: one instruction is issued for the whole warp, and its 32 lanes execute it in lockstep.
-- A **block** is a group of warps that can share memory and synchronise, up to 1,024 threads. It is the unit of co-residency: every warp of a block runs on one multiprocessor.
-- A **grid** is every block of one launch. Its blocks may run in any order, on any multiprocessor, at any time - which is why a kernel must not depend on which block got there first.
-
-So `blocks x threads_per_block` has to cover the work, and the warps per block decide how much latency the scheduler can hide: with one warp per block there is nothing to switch to when it stalls. A block of 128 or 256 threads is the common choice - eight warps to rotate through, without exhausting the register file.
+So `blocks x threads_per_block` has to cover the work, and the warps per block decide how much latency the scheduler can hide: with one warp per block there is nothing to switch to when it stalls. A block of 128 or 256 threads is the common choice - four warps to fill an SM's four processing blocks, eight to rotate through, without exhausting the register file.
 
 The engine writes the geometry where the kernel's contract is visible, in the launch-bounds annotation:
 
@@ -163,6 +159,8 @@ This is where the chapter stops repeating the folklore, because it can test it. 
 - **Coalesced**: lane `i` reads element `i`. The 32 loads fall inside one 128-byte line per 32 floats, so the hardware issues one transaction and every lane gets what it asked for.
 - **Strided**: lane `i` reads element `i * K`. Now the 32 loads touch 32 different lines, and the hardware issues 32 transactions for 128 bytes of useful data.
 - **Diverged**: the lanes take different sides of a branch, so the warp executes both sides serially and the cost is the sum of the paths.
+
+**Coalesced is a claim about requests; full sectors is a claim about traffic**, and this chapter's kernels are all the case where the two agree. A request is rounded up to 32-byte sectors, so a stride smaller than a sector wastes half of what it fetches while every request is still coalesced - [Part 5's opening page](../part5-devices/index.md) owns that ladder (sector, line, partition, crossbar), and Chapter 24 is where a quantized row whose length is not a multiple of 32 bytes stops being a detail.
 
 All three are in the launch sheet, and the measurement refused to cooperate with the first and the third:
 

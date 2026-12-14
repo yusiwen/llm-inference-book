@@ -54,6 +54,11 @@ def main(root_arg="."):
     # SUMMARY.md is the manifest and index.md is the landing page: neither is a reading page.
     pages = sorted(p for p in src.rglob("*.md") if p.name != "SUMMARY.md" and p != src / "index.md")
     chapter_files = sorted(src.glob("[0-9][0-9]-*/index.md"))
+    # A part's opening page carries the chapter skeleton and its own lessons without owning a
+    # chapter number (Part 5's device vocabulary is five of them). It is chapter-class here so
+    # the skeleton and the checklist pairing are checked; it is not in chapter_files, so it
+    # never counts as a chapter or as a build-ladder step.
+    part_files = sorted(src.glob("part[0-9]-*/index.md"))
 
     for p in pages:
         rel = p.relative_to(root)
@@ -62,7 +67,7 @@ def main(root_arg="."):
         # A chapter and the opening part carry the full skeleton. A reference page (appendix,
         # landing page) owes a status block and a Reading section instead: a glossary with a
         # Lessons checklist is ceremony, and a check that demands one gets ignored.
-        is_chapter = bool(re.match(r"src/(start/|[0-9]{2}-)", str(rel)))
+        is_chapter = bool(re.match(r"src/(start/|[0-9]{2}-|part[0-9]-)", str(rel)))
         required = REQUIRED if is_chapter else ["Reading"]
         missing = [s for s in required if s not in h2]
         if missing:
@@ -133,7 +138,7 @@ def main(root_arg="."):
     n_ch = len(list(src.glob("[0-9][0-9]-*/index.md")))
     n_lessons = sum(
         len(re.findall(r"^- \[ \] \d+\. ", open(f).read().split("## Lessons")[1].split("\n## ")[0], re.M))
-        for f in chapter_files
+        for f in chapter_files + part_files
     )
     for label, real in (("chapters", n_ch), ("lessons", n_lessons)):
         m = re.search(r"(\d+)\s+" + label + r"\b", index)

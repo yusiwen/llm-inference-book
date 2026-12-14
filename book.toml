@@ -15,7 +15,7 @@ smart-punctuation = false
 mathjax-support = false
 additional-js = ["mathjax/config.js", "mathjax/tex-svg.js"]
 additional-css = ["css/figures.css", "css/book.css"]
-no-section-label = false
+no-section-label = true
 
 # GitHub Pages, project site. The custom domain yusiwen.cn is set on the *user* site
 # (yusiwen.github.io), and GitHub serves every project site of that account under it, so this

@@ -577,12 +577,37 @@ What it tells you: the two statistics of `f-softmax` can be carried from block t
 
 Where: [Ch 25](../25-cuda-attention-kv-and-graphs/index.md) · L1.
 
+### `f-in-flight` · bytes that must be in flight
+
+<div class="math-display">
+$$
+\text{bytes in flight} \approx \text{bandwidth} \times \text{latency}
+$$
+</div>
+
+What it tells you: why a GPU needs thousands of threads, as a number rather than an adjective. At the machine's 247 GB/s and a 500-800 cycle DRAM latency, sixty-odd kilobytes must be outstanding; one thread with one load has four bytes of it. Little's law applied to one memory path, and the reason occupancy is a first-class quantity rather than a style.
+
+Where: [Part 5](../part5-devices/index.md) · L1; the two inputs are [Ch 22](../22-cuda-the-machine/index.md)'s measurements.
+
+### `f-sectors` · what a request actually moves
+
+<div class="math-display">
+$$
+\text{sectors touched} = \left|\{\text{distinct 32-byte spans the request falls in}\}\right|, \qquad \text{waste} = 32 \times \text{sectors touched} - \text{useful bytes}
+$$
+</div>
+
+What it tells you: the difference between a coalesced request and a full one. Thirty-two lanes at stride 2 span 256 bytes and use 128, so eight sectors are paid for and half the traffic is thrown away - while every request remains coalesced. The word "coalesced" is a claim about requests; this equation is the claim about traffic.
+
+Where: [Part 5](../part5-devices/index.md) · L4; the coalesced case this book's kernels all live in is [Ch 22](../22-cuda-the-machine/index.md) · L4.
+
 ## By chapter
 
-Every written chapter, and which equations it owns. A chapter with no entry is a chapter of mechanisms, not of formulas - which is a property of the chapter, not a gap in this page.
+Every written chapter, and the one part page, with which equations it owns. A chapter with no entry is a chapter of mechanisms, not of formulas - which is a property of the chapter, not a gap in this page.
 
 | Chapter | Equations |
 |---|---|
+| [Part 5 · The machine, before the API](../part5-devices/index.md) | `f-in-flight`, `f-sectors` |
 | [1 · One Token at a Time](../01-one-token-at-a-time/index.md) | `f-loop`, `f-intensity`, `f-ridge`, `f-ceiling`, `f-bpw` |
 | [2 · The File Is the Model](../02-the-file-is-the-model/index.md) | `f-file`, `f-blob-align`, `f-tensor-bytes` |
 | [3 · Tensors, Strides, and Bytes](../03-tensors-strides-and-bytes/index.md) | `f-offset`, `f-row` |

@@ -36,7 +36,7 @@ import time
 # A citation is a backticked minfer path, optionally followed by `::symbol`.
 CITATION = re.compile(r"`((?:src|docs|crates|tests|examples)/[A-Za-z0-9_./+-]+)(?:::(?:r#)?([A-Za-z_][A-Za-z0-9_]*))?`")
 # The book's own tree shares the `src/` prefix; those are not minfer paths.
-BOOK_OWN = re.compile(r"^src/(appendix|figures|start)/|^src/(index|SUMMARY)\.md$|^src/\d\d-")
+BOOK_OWN = re.compile(r"^src/(appendix|figures|start|part\d+-[\w-]+)/|^src/(index|SUMMARY)\.md$|^src/\d\d-")
 INTENTIONAL = pathlib.Path("reference/intentional-broken.txt")
 
 
@@ -52,6 +52,7 @@ def intentional(root):
             out.add(line)
     return out
 CHAPTER = re.compile(r"/(\d\d)-[^/]+/index\.md$")
+PART = re.compile(r"^part(\d)-")
 
 
 def git(repo, *args, check=True):
@@ -83,6 +84,9 @@ def pages(root):
     src = root / "src"
     out = [(0, src / "start" / "index.md")]
     out += [(int(m.group(1)), p) for p in sorted(src.glob("[0-9][0-9]-*/index.md")) for m in [CHAPTER.search(str(p))] if m]
+    # A part's opening page carries prose and citations too (Part 5's device vocabulary cites the
+    # primer and the tutorial), so its citations are inventoried under `part N`.
+    out += [(int(m.group(1)), p) for p in sorted(src.glob("part[0-9]-*/index.md")) for m in [PART.search(p.parent.name)] if m]
     out += [(None, p) for p in sorted(src.glob("appendix/*.md"))]
     out += [(None, src / "index.md")]
     return [(n, p) for n, p in out if p.exists()]
