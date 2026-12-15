@@ -14,6 +14,14 @@
   },
   {
    "pages": [
+    "ch 28"
+   ],
+   "path": "crates/minfer-cli/src/bench.rs",
+   "resolved": true,
+   "symbol": "stdev"
+  },
+  {
+   "pages": [
     "ch 1",
     "ch 20"
    ],
@@ -37,6 +45,14 @@
    "path": "crates/minfer-cli/src/spec_verify.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 28"
+   ],
+   "path": "crates/minfer-cli/src/spec_verify.rs",
+   "resolved": true,
+   "symbol": "measure_phase"
   },
   {
    "pages": [

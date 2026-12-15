@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 320" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="Interleaved A and B runs inside one measurement window, their medians compared against the window's noise floor, and a crossed-out cross-session comparison that is invalid.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-A { fill: #4d86b8; fill-opacity: .42; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-B { fill: #3f7f76; fill-opacity: .42; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-band { fill: #4a6577; fill-opacity: .18; stroke: var(--quote-border, #4a6577); stroke-width: .6; }
+    .fig-a-bad { fill: #b85c4d; fill-opacity: .32; stroke: #b85c4d; stroke-width: 1; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.2; opacity: .8; fill: none; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+    .fig-a-x { stroke: #b85c4d; stroke-width: 2; opacity: .9; fill: none; }
+  </style>
+  <text class="g-cap" x="24" y="24">ONE WINDOW, INTERLEAVED A/B</text>
+  <text class="g-s" x="24" y="44">alternate the two builds inside the same minutes, take the median of the per-round ratios, compare with the noise floor</text>
+  <rect x="24" y="62" width="470" height="180" rx="2" fill="none" stroke="var(--quote-border, #4a6577)" stroke-width=".8" opacity=".7"/>
+  <text class="g-lbl" x="40" y="82">same window: A B A B A B</text>
+  <rect x="42" y="94" width="62" height="30" rx="2" class="fig-a-A"/>
+  <text class="g-lbl" x="73" y="113" text-anchor="middle">A</text>
+  <rect x="114" y="94" width="62" height="30" rx="2" class="fig-a-B"/>
+  <text class="g-lbl" x="145" y="113" text-anchor="middle">B</text>
+  <rect x="186" y="94" width="62" height="30" rx="2" class="fig-a-A"/>
+  <text class="g-lbl" x="217" y="113" text-anchor="middle">A</text>
+  <rect x="258" y="94" width="62" height="30" rx="2" class="fig-a-B"/>
+  <text class="g-lbl" x="289" y="113" text-anchor="middle">B</text>
+  <rect x="330" y="94" width="62" height="30" rx="2" class="fig-a-A"/>
+  <text class="g-lbl" x="361" y="113" text-anchor="middle">A</text>
+  <rect x="402" y="94" width="62" height="30" rx="2" class="fig-a-B"/>
+  <text class="g-lbl" x="433" y="113" text-anchor="middle">B</text>
+  <path class="g-arrow" d="M104 109 L112 109 M176 109 L184 109 M248 109 L256 109 M320 109 L328 109 M392 109 L400 109"/>
+  <text class="g-m" x="40" y="146">each pair is separated by seconds, not sessions; the window cancels out of the ratio</text>
+  <rect class="fig-a-band" x="40" y="160" width="430" height="22" rx="2"/>
+  <text class="g-m" x="48" y="175">window noise floor: the spread of unchanged re-runs</text>
+  <rect x="40" y="192" width="210" height="14" rx="2" class="fig-a-A"/>
+  <text class="g-m" x="46" y="220">median A</text>
+  <rect x="40" y="222" width="260" height="14" rx="2" class="fig-a-B"/>
+  <text class="g-m" x="320" y="234">median B: a delta below the band is inconclusive</text>
+  <line class="g-rule" x1="514" y1="62" x2="514" y2="242"/>
+  <text class="g-lbl" x="530" y="82">different sessions: A then B</text>
+  <rect x="530" y="94" width="246" height="34" rx="2" class="fig-a-bad"/>
+  <text class="g-m" x="653" y="115" text-anchor="middle">session 1: build A</text>
+  <rect x="530" y="140" width="246" height="34" rx="2" class="fig-a-bad"/>
+  <text class="g-m" x="653" y="161" text-anchor="middle">session 2: build B</text>
+  <path class="fig-a-x" d="M530 94 L776 174 M776 94 L530 174"/>
+  <text class="g-m" x="530" y="204">invalid: the window moved too</text>
+  <text class="g-m" x="530" y="220">(ramp, clock, neighbour, cache)</text>
+  <line class="g-rule" x1="24" y1="258" x2="786" y2="258"/>
+  <text class="g-m" x="24" y="276">Warm up to a steady clock first; follow it with a drift check in reverse order if there is no second binary.</text>
+  <text class="g-m" x="24" y="292">Anchor both builds in the same window - a /tmp snapshot is not a baseline, and an idle neighbour is not a tax.</text>
+  <text class="g-m" x="24" y="308">State the bar before measuring; a null change under the harness must measure as null.</text>
+</svg>
