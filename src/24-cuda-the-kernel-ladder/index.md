@@ -81,7 +81,7 @@ That 4 us is why nobody optimises the embedding lookup, and why it is the first 
 
 A quantized model's weights are bytes, and the temptation is to make them floats once, in a dequantisation pass, and then run an ordinary GEMM. Every serious engine refuses, and the reason is arithmetic rather than taste: a 4096 x 4096 weight matrix is 64 MiB as f16 and 9 MiB as q4_0, so materialising it costs seven times the memory traffic *before* the multiply starts, and on a decode step the multiply is already the memory bottleneck. **The dequantisation has to happen inside the multiply, on the value as it is used, and never be written anywhere.**
 
-The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus one f16 scale, so two values share a byte and the low nibble of one is the high nibble of the other. Doing that per value would be eight shifts and masks per four values; doing it four bytes at a time is one mask:
+The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus one f16 scale, so two values share a byte and the low nibble of one is the high nibble of the other. Doing that per value would be eight shifts and masks per four values; doing it four bytes at a time is one mask. This is the decode kernel's inner loop (`mmvq`, the matrix-vector family that returns in Lesson 5):
 
 <!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_multi@e844591 -->
 ```cpp
@@ -97,7 +97,7 @@ The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus
 ```
 <!-- /code -->
 
-`0x0F0F0F0F` is the whole trick: a 32-bit word holds four *bytes*, each holding two nibbles, so one mask keeps the low nibble of every byte and `>> 4` keeps the high one - eight values unpacked per iteration, four of them per instruction. And `__dp4a` is a dot product of four int8 pairs into an int32, which is exactly what four unpacked nibbles times four int8 activations needs.
+`0x0F0F0F0F` is the whole trick: a 32-bit word holds four *bytes*, each holding two nibbles, so one mask keeps the low nibble of every byte and `>> 4` keeps the high one - eight values unpacked per iteration, four of them per instruction. In this decode kernel the multiply is `__dp4a`, a dot product of four int8 pairs into an int32, which is exactly what four unpacked nibbles times four int8 activations needs.
 
 The measured cost of doing it this way, on a real shape:
 
@@ -176,9 +176,9 @@ The measured rung: **2,252 GFLOP/s** on a 512-cubed problem, from a kernel that 
 
 ### Lesson 5 · The integer matmul, and the small-M problem
 
-At this point the ladder has all its pieces, and the last rung is the one an engine actually runs: integer weights, integer activations, and the shape deciding which kernel to launch.
+At this point the ladder has all its pieces, and the last rung is the one an engine actually runs: integer weights, integer activations, and the shape deciding which kernel to launch. The two shapes are two different instructions as well: decode is a `__dp4a` loop over four int8 pairs, prefill is an int8 tensor-core MMA with an f32 rescale per block.
 
-The integer path is `__dp4a` again, but now for prefill as well:
+The decode sibling is the `__dp4a` loop you met in Lesson 2, with two accumulators per output - one dot product and one activation sum:
 
 <!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_v2_multi@e844591 -->
 ```cpp
@@ -212,16 +212,118 @@ Sixteen tokens at once cost **0.42x of one token per token**, so the batch paid:
 
 The first version of this instrument had the loops the other way round and produced **0.97x**, which reads as "batching does not help" and is the kind of wrong answer a measurement hands you when the kernel looks innocent. It is worth keeping for that reason: a kernel with transposed loops still returns the right answer, still passes the identity gate, and still produces a number worth acting on - in the wrong direction.
 
-Which gives the threshold the chapter asks for, as a measurement rather than a copied constant:
+**The prefill family is not a bigger `__dp4a` loop; it is int8 tensor-core MMA.** The inner instruction of the engine's prefill GEMM at the pinned baseline is one PTX `mma`:
 
-| Shape | Kernel that wins | Why |
+<!-- code: src/cuda/kernels/common.cuh::mmq_mma_k32@e844591 -->
+```cpp
+static __device__ __forceinline__ void mmq_mma_k32(int* d, const int* a, const int* b) {
+    asm volatile(
+        "mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 "
+        "{%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
+        : "+r"(d[0]), "+r"(d[1]), "+r"(d[2]), "+r"(d[3])
+        : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b[0]), "r"(b[1]));
+}
+```
+<!-- /code -->
+
+That name is the whole numeric contract: `m16n8k32` is a 16-token by 8-row output tile from a 32-element inner dimension, and `s8.s8.s32` multiplies int8 pairs into int32 accumulators. The kernel wraps the instruction in two levels of tiling - 64 tokens by 64 rows per block, two fragments each way per 32-k chunk - and hands two A fragments and two B fragments to it:
+
+<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@e844591 -->
+```cpp
+            #pragma unroll
+            for (int nh = 0; nh < 2; nh++)
+                #pragma unroll
+                for (int h = 0; h < 2; h++) {
+                    if constexpr (KSPLIT == 1) {
+                        mmq_mma_k32(clow[nh][h], a[h], b[nh]);
+                    } else {
+                        mmq_mma_k16(clow[nh][h], a[h], b[nh][0]);
+                        mmq_mma_k16(chigh[nh][h], a[h] + 2, b[nh][1]);
+                    }
+                }
+// ...
+            const float da_q[4] = {
+                sdat[i0w +  lane / 4], sdat[i0w + 8 + lane / 4],
+                sdat[i0w + 16 + lane / 4], sdat[i0w + 24 + lane / 4],
+            };
+            const float sa_q[4] = {
+                (float)ssat[i0w +  lane / 4], (float)ssat[i0w + 8 + lane / 4],
+                (float)ssat[i0w + 16 + lane / 4], (float)ssat[i0w + 24 + lane / 4],
+            };
+            float dsv[2][8], dsv1[2][8], dmv[2][8];
+            #pragma unroll
+            for (int nh = 0; nh < 2; nh++)
+                #pragma unroll
+                for (int jj = 0; jj < 8; jj++) {
+                    dsv[nh][jj] = sdst[j0w + nh * 8 + jj];
+                    dsv1[nh][jj] = sds1t[j0w + nh * 8 + jj];
+                    dmv[nh][jj] = sdmt[j0w + nh * 8 + jj];
+                }
+// ...
+                        const float da = da_q[h * 2 + (l >> 1)];
+                        const float sa = sa_q[h * 2 + (l >> 1)];
+                        const int jj = (lane & 3) * 2 + (l & 1);
+                        const int idx = nh * 8 + h * 4 + l;
+                        if constexpr (KSPLIT == 1) {
+                            sum[idx] += da * dsv[nh][jj] * (float)clow[nh][h][l];
+                            if (HAS_OFF) sum[idx] += da * dmv[nh][jj] * sa;
+                        } else {
+                            sum[idx] += da * dsv[nh][jj] * (float)clow[nh][h][l];
+                            sum[idx] += da * dsv1[nh][jj] * (float)chigh[nh][h][l];
+                        }
+```
+<!-- /code -->
+
+The elisions skip a comment line between the MMA loop and the rescale, and the three enclosing loop headers before the final block (`for (int nh = 0; nh < 2; nh++)`, `for (int h = 0; h < 2; h++)` and `for (int l = 0; l < 4; l++)` at the rescale level); every quoted line is in the source in this order. Read the last block as the accounting of one quantized block: `clow` is the int32 sum of 32 products, `da` is the activation block's scale, `dsv` is the weight block's scale, and the rescale happens in f32. Inside the block the sum is exact and associative - integer addition is - so the only rounding is in the f32 scale product and in accumulating `sum[...]` across k-blocks. `HAS_OFF` is the rank-1 correction for the min-carrying formats: a K-quant's nibbles stay unsigned, so the weight is $d s \cdot q - d_{\min} m$, and the constant offset times the activation block sum (`sa`) restores the value. That is what "int8 GEMM" means here: exact integer sums per block, f32 block scales, weights still read in their on-disk format (no f16 dequantisation pass), activations quantised to q8_0 once per launch. It is also where the tolerance class comes from - integer sums per block are exact, but the f32 rescale is not the CPU q8_0 dot path's association. `q6_K` is the same kernel with `KSPLIT = 2`: two `m16n8k16` calls with separate int accumulators, because its scales live on 16-element sub-blocks.
+
+**The launch is a gate on the shape and the dtype.** The engine's prefill decision is not "bigger than a warp" but a short predicate over `nt`, the inner dimension, the tensor type and the device's capability:
+
+<!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@e844591 -->
+```rust
+        let small_m_gemm = crate::config::get().small_m_gemm && nt >= 2;
+        if (nt >= 9 || small_m_gemm)
+            && id % 32 == 0
+            && !Self::no_prefill_gemm()
+            && matches!(
+                ttype,
+                TensorType::Q4_0
+// ...
+                    | TensorType::Q6_K
+            )
+        {
+            if self.mmq_active() {
+// ...
+                return self.prefill_mmq(wptr, ttype, x, out, od, id, nt, padded_q6k, ksplit_req);
+            }
+            return self.prefill_gemm_f16(wptr, ttype, x, out, od, id, nt, padded_q6k);
+        }
+```
+<!-- /code -->
+
+and the gate inside it is `mmq_active()`:
+
+<!-- code: src/cuda/methods/policy.rs::mmq_active@e844591 -->
+```rust
+    pub fn mmq_active(&self) -> bool {
+        self.tier_mmq && Self::mmq_enabled()
+    }
+```
+<!-- /code -->
+
+Two elisions in the dispatch excerpt: the middle six of the eight quantized tensor types the predicate accepts (Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K - the two kept lines bound the list), and the auto-ksplit request line inside the `mmq_active()` branch (it derives a split factor from `nt`; `prefill_mmq` takes it as the last argument). So the engine starts the int8 MMA at **9 tokens** (`MINFER_SMALL_M_GEMM` can lower that to 2 as an experiment, not the default), only when `id % 32 == 0` suits the 32-element inner dimension, and only when `mmq_active()` is true - which needs the resolved tier's MMQ flag, present on sm_80 and newer because that is where the int8 `mma` exists. An unset `MINFER_MMQ` is the int8 path by default (the r60 promotion); `MINFER_MMQ=0` is what selects `prefill_gemm_f16`, the f16 `wmma` GEMM of Lesson 4. So the f16 tensor-core GEMM is the **escape hatch**, not the next rung up. The gate's small end is the same geometric fact from the other side: the instruction's M tile is 16 tokens, so a one-token decode cannot use it - which is why decode stays on the MMVQ family.
+
+Which gives the threshold the chapter asks for - the engine's table at the pinned baseline, not this chapter's instrument:
+
+| Shape | Kernel the engine runs | Why |
 |---|---|---|
 | 1 token, 1 request | `mmvq` (matrix-vector) | bandwidth-bound: read each weight once, use it once |
-| 2-16 tokens, one request | `mmvq` still | the unpack is amortised 16x (0.42x per token), but the fetch is not |
-| hundreds of tokens | `mmq` with `__dp4a` (matrix-matrix) | enough reuse per load to hide the unpacking behind int8 dot products |
-| thousands of tokens | tensor-core f16 GEMM | the f16 conversion cost is paid once and the M x N output is huge |
+| 2-8 tokens, one request | multi-token `mmvq` | the batch is below the MMA's 16-token M tile; the engine's gate is `nt >= 9`, and the instrument's M = 1 / M = 16 pair measures the unpack economy on its own loop, not this threshold |
+| 9 or more tokens (prefill) | `mmq` - int8 tensor-core MMA (`m16n8k32`, s8 x s8 -> s32) with a per-32-k-block f32 rescale; activation quantised to q8_0 once per launch, weight bytes read raw | enough reuse per load to hide the raw-byte staging behind the int8 MMA pipe, and M = 16 is the tile's floor |
+| the escape hatch, not the scale path | `prefill_gemm_f16` (the f16 `wmma` GEMM of Lesson 4) | selected by `MINFER_MMQ=0` or by the gate above failing - never by "large enough" alone |
 
-The thresholds are not universal - they are properties of the machine, the dtype and the kernel, which is why compiling and timing your own ladder is the only way to get yours.
+The thresholds are not universal - they are properties of the machine, the dtype and the kernel, which is why compiling and timing your own ladder is the only way to get yours, and why the one above is the engine's to state, not this instrument's.
+
+Two places take this kernel further without duplicating it here: `docs/cuda_optimization_steps/08-r1-int8-mmq-prefill-gemm.md` (why the in-block integer sum is exact, why M = 16 makes the two families geometric rather than a policy choice, the int8 throughput gear) and `docs/LLAMA-CPP-MMQ-ANALYSIS.md` section 6 (the loop, the per-32-k rescale and the min-offset term).
 
 ## The ladder
 
@@ -259,14 +361,15 @@ Record the shape, the tile size and the throughput for every kernel. A number wi
 
 ## Reading
 
-- code: `src/cuda/kernels/ops_elementwise.cu`, `gemm_wmma.cu`, `mmq_int8.cu`, `mmq_raw.cu`, `mmq_bt_q6k.cu`, `mmvq_q6k.cu`, `mmvq_multi.cu` at the book's [pinned baseline](../appendix/baseline.md)
+- code: `src/cuda/kernels/ops_elementwise.cu`, `gemm_wmma.cu`, `mmq_int8.cu`, `mmq_raw.cu`, `mmq_bt_q6k.cu`, `mmvq_q6k.cu`, `mmvq_multi.cu`, `src/cuda/kernels/common.cuh`, `src/cuda/methods/dispatch.rs`, `src/cuda/methods/policy.rs` at the book's [pinned baseline](../appendix/baseline.md)
 - docs: `docs/cuda_tutorial/03-kernels-elementwise.md`, `04-kernels-matmul.md` (the audit of these two chapters is in [the CUDA docs audit](../appendix/cuda-docs-audit.md))
-- docs: `docs/LLAMA-CPP-MMQ-ANALYSIS.md` for the reference implementation's design, `docs/CUDA-TECH-PRIMER.md` for terms
+- docs: `docs/cuda_optimization_steps/08-r1-int8-mmq-prefill-gemm.md` for the int8 MMA mechanism and the M = 16 floor
+- docs: `docs/LLAMA-CPP-MMQ-ANALYSIS.md` for the reference implementation's design (section 6 for the MMQ loop and rescale), `docs/CUDA-TECH-PRIMER.md` for terms
 - [pmpp] Kirk and Hwu, *Programming Massively Parallel Processors* (4th edition, 2022) - no arXiv ID (book), chapters on tiling and on tensor cores
 
 ## Backfill
 
 - [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - every rung in this chapter is labelled with its bound, and Lesson 5 shows the two shapes of the same kernel landing on different sides of the line.
-- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Lesson 2: 9 MB instead of 64 MB, materialised never, unpacked with one mask per four values and multiplied with `__dp4a`.
-- [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Lesson 5's dispatch table: the graph emits one matmul and the backend picks the kernel from the shape, which is Chapter 16's `supports_op` earning its keep.
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Lesson 2: 9 MB instead of 64 MB, materialised never, unpacked with one mask per four values and multiplied with `__dp4a` on the decode path; Lesson 5: the same bytes read raw by the int8 `mma` on the prefill path.
+- [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Lesson 5's dispatch table: the graph emits one matmul and the backend picks the kernel from the shape and dtype through `src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout`, which is Chapter 16's `supports_op` earning its keep.
 - [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - the deviation and tolerance columns beside every timing, and the two shapes that showed a loop order is worth 2.4x while a tile is worth 1.35x in a kernel written to collect on neither.

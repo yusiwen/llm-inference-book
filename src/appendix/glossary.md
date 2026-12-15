@@ -24,7 +24,7 @@
 | **L1 / L2** | The two on-chip caches: L1 is per-SM and shares its SRAM with shared memory, L2 is device-wide and sliced. | [Part 5](../part5-devices/index.md) |
 | **liveness** | The span of nodes in which a buffer is still needed; what makes buffer reuse sound. | [Ch 17](../17-allocation-liveness-and-offload/index.md) |
 | **memory partition** | The memory-side unit a line's address is hashed to; traffic can pile onto one partition while every request looks coalesced. | [Part 5](../part5-devices/index.md) |
-| **MMQ / MMVQ** | Quantized matrix-matrix (prefill) and matrix-vector (decode) kernels on a GPU. | [Ch 24](../24-cuda-the-kernel-ladder/index.md) |
+| **MMQ / MMVQ** | Quantized matrix-matrix (prefill) and matrix-vector (decode) kernels on a GPU: MMVQ is a `__dp4a` int8 dot loop, MMQ is an int8 tensor-core `mma` (`m16n8k32`, s8 x s8 -> s32) with a per-32-k-block f32 rescale. | [Ch 24](../24-cuda-the-kernel-ladder/index.md) |
 | **noise floor** | The spread an unchanged run shows on a machine; a delta below it is not a result. | [Ch 28](../28-speed-you-can-defend/index.md) |
 | **occupancy** | Fraction of a streaming multiprocessor's capacity a kernel actually keeps busy. | [Ch 22](../22-cuda-the-machine/index.md) |
 | **offload** | Keeping some layers' weights in host memory and running the graph across the boundary. | [Ch 17](../17-allocation-liveness-and-offload/index.md) |
@@ -39,7 +39,7 @@
 | **SM** (streaming multiprocessor) | The processor that runs blocks: processing blocks with a warp scheduler each, one register file and one L1/shared array between them. | [Part 5](../part5-devices/index.md) |
 | **speculation** | A small model proposes tokens, the big model verifies several in one pass, survivors are kept. | [Ch 29](../29-serving-and-speculation/index.md) |
 | **staging buffer** | A host-side or pinned buffer that holds data between two memory spaces. | [Ch 25](../25-cuda-attention-kv-and-graphs/index.md) |
-| **tensor core** | A GPU unit that multiplies small matrices in one instruction; used by the f16 and int8 paths. | [Ch 24](../24-cuda-the-kernel-ladder/index.md) |
+| **tensor core** | A GPU unit that multiplies small matrices in one instruction; used by the f16 `wmma` path and by the int8 `mma` path (`m16n8k32`, int32 accumulate, f32 block rescale). | [Ch 24](../24-cuda-the-kernel-ladder/index.md) |
 | **thread** | One instruction stream with its own registers: the unit you write, not the unit the machine schedules. | [Part 5](../part5-devices/index.md) |
 | **tolerance class** | A named, written-down comparison bound for cases where bitwise equality is not the contract. | [Ch 27](../27-correctness-the-identity-gate/index.md) |
 | **warp** | 32 CUDA threads that execute one instruction in lockstep; divergence splits them. | [Ch 22](../22-cuda-the-machine/index.md) |
