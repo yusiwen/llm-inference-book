@@ -638,9 +638,11 @@ Where: [Ch 28](../28-speed-you-can-defend/index.md) · L3 and L4.
 
 <div class="math-display">
 $$
-S = \hat{r} = \operatorname{median}_i\left(\frac{B_i}{A_i}\right), \qquad
-S_{\min} = \min_i r_i, \quad S_{\max} = \max_i r_i, \qquad
-\text{separated} \iff \min_i B_i > \max_j A_j
+\begin{aligned}
+S &= \hat{r} = \operatorname{median}_i\left(B_i/A_i\right),\\
+S_{\min} &= \min_i r_i,\quad S_{\max} = \max_i r_i,\\
+\text{separated} &\iff \min_i B_i > \max_j A_j
+\end{aligned}
 $$
 </div>
 
@@ -666,9 +668,11 @@ Where: [Ch 29](../29-serving-and-speculation/index.md) · L5.
 
 <div class="math-display">
 $$
-\text{cost}(d) = V(d+1) + d\,t_{\text{draft}}, \qquad
-\text{speedup}(d) = \frac{E(d)\,C_T(1)}{\text{cost}(d)}, \qquad
-\text{break-even}: E(d)\,C_T(1) > \text{cost}(d)
+\begin{aligned}
+\text{cost}(d) &= V(d+1) + d\,t_{\text{draft}},\\
+\text{speedup}(d) &= E(d)\,C_T(1) / \text{cost}(d),\\
+\text{break-even}:&\ E(d)\,C_T(1) > \text{cost}(d)
+\end{aligned}
 $$
 </div>
 
