@@ -1,6 +1,6 @@
 # Formula Index
 
-> - **Status**: written - every statement below is the canonical form of an equation a written chapter derives or uses; where a chapter says the equation in words only, the entry says so and is labelled *textbook fact*.
+> - **Status**: written - every statement below is the canonical form of an equation a written chapter derives or uses, covering all 29 chapters and the Part 5 device page; where a chapter says the equation in words only, the entry says so and is labelled *textbook fact*.
 > - **Rule of this page**: the statement is owned here, once. The derivation, the numbers and the caveats stay in the chapter that teaches them, and this page links there rather than repeating them.
 
 An engine is a handful of equations executed a few billion times. The chapters introduce them one at a time, in the order a reader builds the engine, which is the wrong order for looking one up. This page is the other order: every equation the book uses, stated once, with the chapter and lesson that owns it.
@@ -601,6 +601,81 @@ What it tells you: the difference between a coalesced request and a full one. Th
 
 Where: [Part 5](../part5-devices/index.md) · L4; the coalesced case this book's kernels all live in is [Ch 22](../22-cuda-the-machine/index.md) · L4.
 
+## 10. Proving it
+
+### `f-tolerance` · the comparison class
+
+<div class="math-display">
+$$
+\text{pass}(a,b) =
+\begin{cases}
+a = b & \text{exact: true},\ \text{tolerance} = 0 \\
+|a - b| \le \tau_{\text{backend}} & \text{tolerance} > 0 \\
+\text{refused} & \text{otherwise}
+\end{cases}
+$$
+</div>
+
+What it tells you: a tolerance is a decision written down, not a default. The exact arm is bitwise equality; the tolerance arm is one of the named classes (`cross_shape_tolerance`: 1.0 on CUDA, 0.1 on Metal, 0 on CPU); and the state with neither an exact flag nor a positive tolerance is refused, because "no bar configured" would otherwise read as a pass. Token ids never take the tolerance arm. (*textbook fact* for the case form; the chapter owns the named classes and the ledger of which comparison uses which.)
+
+Where: [Ch 27](../27-correctness-the-identity-gate/index.md) · L3, with the comparison ledger under *Comparison classes*.
+
+### `f-ab-median` · interleaved A/B and the noise floor
+
+<div class="math-display">
+$$
+r_i = \frac{B_i}{A_i}, \qquad
+\hat{r} = \operatorname{median}_{i=1..n}(r_i), \qquad
+\text{floor} = \max_j A^{(0)}_j - \min_j A^{(0)}_j
+$$
+</div>
+
+What it tells you: A and B alternate inside one measurement window, so the window's drift is shared by both members of every pair and cancels in the ratio. The noise floor is the spread of unchanged runs ($A^{(0)}$) in that same window, not a universal constant: it was ±7-12% under the old cold-start protocol and tightened to ±0.1-0.5 tok/s after the time-budgeted warmup. A delta below the floor is inconclusive.
+
+Where: [Ch 28](../28-speed-you-can-defend/index.md) · L3 and L4.
+
+### `f-speedup-interval` · a speedup quoted with its spread
+
+<div class="math-display">
+$$
+S = \hat{r} = \operatorname{median}_i\left(\frac{B_i}{A_i}\right), \qquad
+S_{\min} = \min_i r_i, \quad S_{\max} = \max_i r_i, \qquad
+\text{separated} \iff \min_i B_i > \max_j A_j
+$$
+</div>
+
+What it tells you: a speedup is a distribution, not a point - print every per-round ratio and quote the centre with its range, or the pre-registered bar the result was tested against. Record 77's headline form asks for distribution separation (the new build's minimum above the baseline's maximum), and a bar chosen after seeing the result is not a gate.
+
+Where: [Ch 28](../28-speed-you-can-defend/index.md) · L4.
+
+## 11. Serving and speculation
+
+### `f-spec-yield` · expected committed tokens per verification round
+
+<div class="math-display">
+$$
+E(d) = 1 + p_1 + p_1 p_2 + \dots + \prod_{j=1}^{d} p_j
+$$
+</div>
+
+What it tells you: one token arrives as the bonus (or the first rejected row), so every round commits at least one. The per-depth acceptance probabilities are conditional: $p_j$ is the chance draft token $j$ survives given that tokens $1 \dots j-1$ were accepted, which is why acceptance collapses with depth on prose and stays flat on code. The adaptive controller estimates $p_j$ online with a smoothed beta mean.
+
+Where: [Ch 29](../29-serving-and-speculation/index.md) · L5.
+
+### `f-spec-breakeven` · when a round pays
+
+<div class="math-display">
+$$
+\text{cost}(d) = V(d+1) + d\,t_{\text{draft}}, \qquad
+\text{speedup}(d) = \frac{E(d)\,C_T(1)}{\text{cost}(d)}, \qquad
+\text{break-even}: E(d)\,C_T(1) > \text{cost}(d)
+$$
+</div>
+
+What it tells you: a verify forward at $nt = d+1$ ($V$) plus $d$ draft steps must cost less than the serial steps the round replaces ($E(d)$ times the decode step $C_T(1)$). The depth is an argmax over $d$, capped at $d = 7$ for the bitwise identity band; the same pair can pay on code at $d = 8$ and lose on prose when acceptance collapses.
+
+Where: [Ch 29](../29-serving-and-speculation/index.md) · L5.
+
 ## By chapter
 
 Every written chapter, and the one part page, with which equations it owns. A chapter with no entry is a chapter of mechanisms, not of formulas - which is a property of the chapter, not a gap in this page.
@@ -634,16 +709,9 @@ Every written chapter, and the one part page, with which equations it owns. A ch
 | [24 · CUDA III: The Kernel Ladder](../24-cuda-the-kernel-ladder/index.md) | `f-mma` |
 | [25 · CUDA IV: Attention, KV, and CUDA Graphs on Device](../25-cuda-attention-kv-and-graphs/index.md) | `f-online-softmax` |
 | [26 · CUDA V: The Optimization Campaign](../26-the-optimization-campaign/index.md) | none |
-
-## What is not here yet
-
-Three chapters are still stubs, so the equations they will own are deliberately absent rather than guessed:
-
-- **Chapter 27 · Correctness: The Identity Gate** - the tolerance class comparison (`passes`, `tolerance`, `exact`), which is a decision procedure rather than one equation, but its arithmetic belongs here.
-- **Chapter 28 · Speed You Can Defend** - the median over interleaved A/B runs, the spread that sets a noise floor, and the speedup ratio with the interval it is quoted against.
-- **Chapter 29 · Serving, and the Speculation Trade** - the acceptance rate, expected tokens per verification round, and the break-even condition where verification cost cancels the win.
-
-The work is tracked in the book's own tracker rather than in this file, so it cannot be forgotten: [formula index - chapters 27, 28 and 29](https://github.com/yusiwen/llm-inference-book/issues/6). When one of those chapters is written, its entries are added here in the same commit.
+| [27 · Correctness: The Identity Gate](../27-correctness-the-identity-gate/index.md) | `f-tolerance` |
+| [28 · Speed You Can Defend](../28-speed-you-can-defend/index.md) | `f-ab-median`, `f-speedup-interval` |
+| [29 · Serving, and the Speculation Trade](../29-serving-and-speculation/index.md) | `f-spec-yield`, `f-spec-breakeven` |
 
 ## Reading
 
