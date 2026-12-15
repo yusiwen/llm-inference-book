@@ -609,14 +609,14 @@ Where: [Part 5](../part5-devices/index.md) · L4; the coalesced case this book's
 $$
 \text{pass}(a,b) =
 \begin{cases}
-a = b & \text{exact: true},\ \text{tolerance} = 0 \\
-|a - b| \le \tau_{\text{backend}} & \text{tolerance} > 0 \\
-\text{refused} & \text{otherwise}
+a = b & \text{bitwise: same-shape gate} \\
+|a - b| \le \tau_{\text{backend}} & \text{named cross-shape class} \\
+\text{refused} & \text{no bar named}
 \end{cases}
 $$
 </div>
 
-What it tells you: a tolerance is a decision written down, not a default. The exact arm is bitwise equality; the tolerance arm is one of the named classes (`cross_shape_tolerance`: 1.0 on CUDA, 0.1 on Metal, 0 on CPU); and the state with neither an exact flag nor a positive tolerance is refused, because "no bar configured" would otherwise read as a pass. Token ids never take the tolerance arm. (*textbook fact* for the case form; the chapter owns the named classes and the ledger of which comparison uses which.)
+What it tells you: a tolerance is a decision written down, not a default. The two bars are mutually exclusive: bitwise equality for same-shape gates, or one of the named cross-shape classes $\tau_{\text{backend}} = 1.0$ on CUDA, 0.1 on Metal, 0 on CPU; a comparison with neither bar named is refused, because "no bar configured" would otherwise read as a pass. Token ids never take the tolerance arm. (*textbook fact* for the case form; the chapter owns the named classes and the ledger of which comparison uses which.)
 
 Where: [Ch 27](../27-correctness-the-identity-gate/index.md) · L3, with the comparison ledger under *Comparison classes*.
 

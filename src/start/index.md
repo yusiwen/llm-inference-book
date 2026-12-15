@@ -239,7 +239,7 @@ Read straight through if you are new to this; the six parts are a ladder and eac
 | "How do I structure the forward pass?" | [Chapters 14-17](../14-the-declarative-graph/index.md) |
 | "How do I add a backend?" | [Chapter 16](../16-backend-assignment-and-registry/index.md), then [21](../21-metal-the-first-backend/index.md) |
 | "How do I make it fast on a GPU?" | [Chapters 22-26](../22-cuda-the-machine/index.md) |
-| "How do I know it is right, and fast?" | [Chapters 27-28](../27-correctness-the-identity-gate/index.md) |
+| "How do I know it is right, and fast?" | [Chapters 27-29](../27-correctness-the-identity-gate/index.md) |
 | "What does this word mean?" | [The glossary](../appendix/glossary.md) |
 | "Which step am I on?" | [The build ladder](../appendix/build-ladder.md) |
 
@@ -247,7 +247,7 @@ Three routes worth naming:
 
 1. **The core ladder** (Chapters 1-20, then 27-28) runs on any laptop and ends with a CPU engine that loads a real file, generates tokens and can prove both. If you read nothing else, read this.
 2. **The device lane** (Chapters 21-26) needs hardware. Read it anyway if you have none: the transferable part is the seam - which buffers the engine owns, what crosses the boundary, where the errors come from - and Chapter 21 is written so that it is legible without a GPU.
-3. **The proof lane** (Chapters 27-28) is deliberately late. If your engine is going to outlive the book, pull it earlier: everything after Chapter 20 is easier to get wrong when there is no identity gate to catch it.
+3. **The proof lane** (Chapters 27-29) is deliberately late. If your engine is going to outlive the book, pull it earlier: everything after Chapter 20 is easier to get wrong when there is no identity gate to catch it.
 
 **What you need to know first.** You should be able to write Rust well enough to fight the borrow checker and mostly win, and you should have used a language model. You do **not** need to know how one works: the book assumes zero knowledge of inference internals, expands every term where it first appears, and treats "it is just matrix multiplication" as a sentence that explains nothing.
 

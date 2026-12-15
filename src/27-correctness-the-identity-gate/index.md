@@ -39,6 +39,26 @@ The engine this book follows does exactly that in its pinned real-model gate. Th
 
 <!-- code: src/models/tests.rs::llama_greedy_tokens_match_the_pinned_llama_cpp_reference@e844591 -->
 ```rust
+    let class = match model.device() {
+        Device::Cpu => None,
+        Device::Metal => Some("metal"),
+        Device::Cuda => Some("cuda"),
+    };
+
+    if let Some(key) = class {
+        // On a device the ids are pinned as that device's **golden** (its logits
+        // differ from the CPU's by class, so a near-tie can legitimately flip), and
+        // the prefix on which the two arms agree must stay inside the measured
+        // cross-class tolerance.
+        let dev = &fx["device"][key];
+        assert!(
+            !dev.is_null(),
+            "llama_pin({key}): this run's forwards execute on the {key} device, but \
+             tests/fixtures/llama/reference_tokens.json records no `device.{key}` golden. \
+             Run this gate on that box and record the ids it produces (the `cuda` block is \
+             the shape) — a device arm never falls back to the CPU's ids, because that asks \
+             one numeric class to answer for another"
+        );
         let golden = fixture_ids(dev, "ids");
         let tol = dev["tolerance"].as_f64().expect("device.tolerance") as f32;
         let cpu_top2 = fx["cpu_top2"].as_array().expect("cpu_top2");
@@ -69,7 +89,7 @@ The engine this book follows does exactly that in its pinned real-model gate. Th
 ```
 <!-- /code -->
 
-The elision between the fixture load and the comparison is one `assert_eq!` on the two array lengths; everything the failure message needs is in the quoted block. Three things in it are worth copying into your gate. It separates the **expected** (`golden`, from the fixture) from the pointer to **why that is the expected** (`reference`, `box`); it reports the count, the first index, and the two ids; and it refuses to compare a **device** against the CPU's ids. A device has its own numeric class, so the fixture carries a golden per class - `device.metal`, `device.cuda` - and the test looks up the class the run actually executed on rather than the one the crate was compiled for. A near-tie can legitimately flip a token on a device; the fixture records the margin (`cpu_top2`) so the test can say whether a flipped token sat inside the class tolerance.
+The leading lines select the class from `model.device()` and fetch that class's fixture block; the source comment says why the ids are pinned per class. The `// ...` between `cpu_top2` and the loop is one `assert_eq!` on the two array lengths; everything the failure message needs is in the quoted block. Three things in it are worth copying into your gate. It separates the **expected** (`golden`, from the fixture) from the pointer to **why that is the expected** (`reference`, `box`); it reports the count, the first index, and the two ids; and it refuses to compare a **device** against the CPU's ids. A device has its own numeric class, so the fixture carries a golden per class - `device.metal`, `device.cuda` - and the test looks up the class the run actually executed on rather than the one the crate was compiled for. The device arm asserts **exact** equality of the token ids against that class's golden (`bad.is_empty()`); a near-tie between numeric classes can legitimately produce a different token, which is why each class has its own recorded golden rather than reusing the CPU's. After the ids match golden, `cpu_top2` is the diagnostic: it checks that the prefix agreeing with the CPU reference stayed within the class tolerance and reports the divergence step.
 
 Reported, not measured by this book: at the time of writing, minfer issue [#856](https://github.com/yusiwen/minfer/issues/856) records a real-model gate that is **red**, not green. The Metal packed-versus-f32 gate fails on Qwen3-0.6B Q8_0 with a `q8_0` KV cache - maximum absolute logit difference 16.887, 9.506 at the argmax - while the Qwen2.5-0.5B Q4_0 arm passes at 2.113 / 0.516; the numbers are identical on clean master with the epilogue patch (#844) stashed. The default model is the 0.5B, which passes, so the failure went unnoticed. [This book's issue 11](https://github.com/yusiwen/llm-inference-book/issues/11) tracks the page claim. The lesson is not that the engine is careless; it is that a green gate proves what its fixture covers and nothing beyond it - a fixture on a 0.5B model is not evidence about a 0.6B model's packed cache.
 
@@ -145,7 +165,7 @@ fn cross_shape_tolerance() -> f32 {
 ```
 <!-- /code -->
 
-The elided comment on the Metal arm gives the class's stated cause (a batched forward runs the windowed attention kernel while a single-sequence forward runs the causal flash/prefill kernel, and the GEMMs tile by `nt`) and reports an observed maximum difference of at most 0.0153 on the 0.5B gates against a class of 0.1; the CUDA arm's doc comment reports a maximum of at most 0.37 on these fixtures against a class of 1.0. Both classes were named before measuring, and both say they are gross-error detectors rather than proofs of correctness: the same-shape gates stay bitwise and are what pin the mechanism. On the CPU the function returns 0.0 - the same comparisons are run bitwise there.
+The elided comment on the Metal arm gives the class's stated cause (a batched forward runs the windowed attention kernel while a single-sequence forward runs the causal flash/prefill kernel, and the GEMMs tile by `nt`) and reports an observed maximum difference of at most 0.0153 on the 0.5B gates against a class of 0.1; the CUDA arm's doc comment reports a maximum of at most 0.37 on these fixtures against a class of 1.0. Both classes were named before measuring, and both say they are gross-error detectors rather than proofs of correctness: the same-shape gates stay bitwise and are what pin the mechanism. On the CPU the function returns 0.0 - the same comparisons are run bitwise there. Write that class's numeric bar as $\tau_{\text{backend}}$: 1.0 on CUDA, 0.1 on Metal, 0.0 on CPU. A comparison has exactly one bar - bitwise equality ($a = b$) or a named class's $\tau_{\text{backend}}$; a comparison with neither is refused rather than loosely passed.
 
 Two things follow for the reader's own suite. First, the name of a test should let a reader see the bar without reading the assertion: the engine names gates `*_bitwise*`, `*matches_the_cpu_reference*` or `*_is_a_named_tolerance_class`, and ADR-0010 makes that a convention for exactly this reason. Second, **a gate that has never failed has not been shown to test anything.** GATE-CONTRACT rule 3 asks for mutation evidence: break the implementation (not the test), watch the gate go red, revert. The engine pays for that discipline with one seam:
 

@@ -1,7 +1,7 @@
 # Chapter 29 · Serving, and the Speculation Trade
 
 > - **Compute tier**: ⚠️ for measurements under load; the design and the cost model need nothing
-> - **Status**: written - the server behaviour, the slot and worker shapes and the speculative loop are quoted from minfer at the pinned baseline; the throughput numbers and the identity battery are reported step records (83, 88, 94, 95) and the Metal audit in `docs/SPECULATIVE-DECODING-PLAN.md`; what is *not* here is a load generator or a latency SLA
+> - **Status**: written - the server behaviour, the slot and worker shapes and the speculative loop are quoted from minfer at the pinned baseline; the throughput numbers and the identity battery are reported step records (83, 88, 92, 94, 95) and the Metal audit in `docs/SPECULATIVE-DECODING-PLAN.md`; what is *not* here is a load generator or a latency SLA
 > - **Build step S29**: An HTTP server with slots, a bounded batch worker, metrics and a graceful drain - and a speculative decoder that pays for itself or is switched off.
 > - **Rule of this book**: The loop is Chapter 20 and the sampler Chapter 13. This chapter is concurrency plus one throughput idea whose cost model decides whether it is worth having.
 
@@ -49,9 +49,9 @@ pub struct Slot {
 ```
 <!-- /code -->
 
-The elision is the deleted `id`-field comment that explains why the worker addresses slots positionally. `new_slots` divides `n_ctx` equally among the slots - the same `n_ctx_slot = n_ctx / n_slots` convention as llama.cpp's `--parallel` - and gives each slot its own `GraphCache`. The lock-free comment is not an optimisation; it is the architecture: all inference runs on one dedicated worker thread, so slot state needs no mutex and no second thread can observe a half-written KV row. Concurrency lives in the queue, not in the state.
+The elision is the deleted `id`-field comment that explains why the worker addresses slots positionally. `new_slots` divides `n_ctx` equally among the slots - the same `n_ctx_slot = n_ctx / n_slots` convention as llama.cpp's `--parallel` - and gives each slot its own `GraphCache`. That `Slot`/`GraphCache` pair is the **serial** path's model; the batched path in the next paragraph replaces it with its own `SlotState` and one shared arena, while a speculative session deliberately keeps this per-slot run-to-completion path. The lock-free comment is not an optimisation; it is the architecture: all inference runs on one dedicated worker thread, so slot state needs no mutex and no second thread can observe a half-written KV row. Concurrency lives in the queue, not in the state.
 
-The second half is what the worker does with **several ready slots at once**. In the batched path the slots' KV lives as reservations in one arena, and one `forward_batch` per step carries every ready slot's next token - one weight pass for all of them. That is continuous batching in one sentence, and the incremental scope is equally explicit: `crates/minfer-cli/src/server/batch.rs`'s module docs say a speculative session keeps the run-to-completion loop (the identity contract is per request), that prefill stays chunked (`DEFAULT_PREFILL_CHUNK = 2048` fed tokens, so a long prompt no longer blocks every other slot's decode for its whole duration), and that a step's batch is capped at `MAX_BATCH = 16` tokens so CUDA rides its batched split-attention path. The cost of chunking is stated too: each chunk re-streams the weights and re-fills the graph.
+The second half is what the worker does with **several ready slots at once**. In the batched path's own `SlotState`, the slots' KV lives as reservations in one arena, and one `forward_batch` per step carries every ready slot's next token - one weight pass for all of them. That is continuous batching in one sentence, and the incremental scope is equally explicit: `crates/minfer-cli/src/server/batch.rs`'s module docs say a speculative session keeps the run-to-completion loop (the identity contract is per request), that prefill stays chunked (`DEFAULT_PREFILL_CHUNK = 2048` fed tokens, so a long prompt no longer blocks every other slot's decode for its whole duration), and that a step's batch is capped at `MAX_BATCH = 16` tokens so CUDA rides its batched split-attention path. The cost of chunking is stated too: each chunk re-streams the weights and re-fills the graph.
 
 <figure class="book-figure">{{#include ../figures/29-slots.svg}}</figure>
 
@@ -227,13 +227,13 @@ The measurements are where the technique learns its limits. On the measured 14B 
 
 *Figure 29.2 - the speculation trade: draft forwards propose, one target verify forward evaluates all rows, the accepted prefix is kept and the first mismatch contributes the bonus; below the break-even acceptance the same machinery is slower than serial.*
 
-The Metal audit added the missing dimension - length. The plan reports that a **1.17x** reading at 64 output tokens fell to **0.96x** over 192 tokens for the same configuration, because acceptance decays with generation length (76.0 per cent to 58.5 per cent) while llama.cpp's stays nearly flat (76.9 per cent to 73.9 per cent). The audited yield is 2.29 tokens per round at 118.1 ms per round against a 51.6 ms decode step. The survivors of that audit were the proposal rule (ADR-0072, the +7 points) and the verify's logit equality; a 64-token measurement had hidden a losing configuration, so "it pays" is always a claim with a shape, a pair and a length attached.
+The Metal audit added the missing dimension - length. The plan reports that a **1.17x** reading at 64 output tokens fell to **0.96x** over 192 tokens for the same configuration, because acceptance decays with generation length (76.0 per cent to 58.5 per cent) while llama.cpp's stays nearly flat (76.9 per cent to 73.9 per cent). The audited break-even yield is 2.29 tokens per round at 118.1 ms per round against a 51.6 ms decode step; the measured configuration sat below that bar, which is why the 64-token reading did not survive 192 tokens. The survivors of that audit were the proposal rule (ADR-0072, the +7 points) and the verify's logit equality; a 64-token measurement had hidden a losing configuration, so "it pays" is always a claim with a shape, a pair and a length attached.
 
 ## Speculation cost model
 
 One row per quantity, filled from the campaign's reported measurements on the 14B target pair and the adaptive controller's gates. Values are **reported** records unless marked; the formula column is arithmetic on those measurements, not a new experiment.
 
-<!-- no-code: this is a cost-model ledger, not a function; its entries are the reported values from records 88, 94 and 95 and the formula from record 95, not an excerpt of one symbol. -->
+<!-- no-code: this is a cost-model ledger, not a function; its entries are the reported values from records 88, 92, 94 and 95 and the formula from record 95, not an excerpt of one symbol. -->
 
 | Quantity | Symbol | Your measurement | Break-even value |
 |---|---|---|---|
@@ -264,7 +264,7 @@ Test the drain: send a request, start shutting down, and require the in-flight t
 
 - code: `crates/minfer-cli/src/server/mod.rs`, `crates/minfer-cli/src/server/slot.rs`, `crates/minfer-cli/src/server/worker.rs`, `crates/minfer-cli/src/server/metrics.rs`, `crates/minfer-cli/src/server/batch.rs`, `crates/minfer-cli/src/server/toolcall.rs`, `src/spec.rs`, `crates/minfer-cli/src/spec_verify.rs` at the book's [pinned baseline](../appendix/baseline.md)
 - docs: `docs/OPENAI-CHAT-API-PLAN.md`, `docs/SPECULATIVE-DECODING-PLAN.md`, `docs/LLAMA-CPP-SPECULATIVE-ANALYSIS.md`
-- docs: `docs/cuda_optimization_steps/83-d5-r-stage1-spec-loop.md`, `88-d5-r-stage5-final-battery.md`, `94-greedy-identity-and-d8-crossing.md`, `95-adaptive-draft-depth.md`
+- docs: `docs/cuda_optimization_steps/83-d5-r-stage1-spec-loop.md`, `88-d5-r-stage5-final-battery.md`, `92-ksplit-shipped-flip-resolved-no.md`, `94-greedy-identity-and-d8-crossing.md`, `95-adaptive-draft-depth.md`
 - decisions: ADR-0017 (speculation refuses what its identity contract cannot carry), ADR-0059 (the batched worker queues against a bound), ADR-0072 (a draft proposal is the target's own filtered pick)
 - [spec-decoding] Leviathan, Kalman and Matias, *Fast Inference from Transformers via Speculative Decoding* (2022) - arXiv:2211.17192
 - [paged-attention] Kwon et al., *Efficient Memory Management for Large Language Model Serving with PagedAttention* (2023) - arXiv:2309.06180

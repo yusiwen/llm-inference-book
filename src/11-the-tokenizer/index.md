@@ -610,10 +610,10 @@ is a week of your life.
 
 ## Backfill
 
-- [ ] Question 1: Why can the same visible text produce two id sequences? (normalizer, pre-tokenizer, and what the file does not record)
-- [ ] Question 2: Where does the algorithm end and the dialect begin? (one merge loop, one regex table)
-- [ ] Question 3: What must never be silent? (a missing byte token, an unsupported dialect, a special token inferred from its name)
-- [ ] Question 4: What does a round trip actually prove? (bytes survive, text may not)
+- [x] Question 1: Why can the same visible text produce two id sequences? (normalizer, pre-tokenizer, and what the file does not record) - The model file's declared `pre` dialect and normalizer decide: the same bytes split differently under GPT-2, Llama-3, whitespace or SentencePiece families, and normalization (Lesson 3's NFC) can change the ids before any merge runs. The book's tokenizer is compared id-for-id with the model family's reference tokenizer on 15 fixtures, so a dialect mismatch is a failure rather than a statistic.
+- [x] Question 2: Where does the algorithm end and the dialect begin? (one merge loop, one regex table) - The merge loop is one algorithm over the vocabulary and merge table read from the file; the dialect is the pre-tokenizer regex table, the normalizer, and the special-token rules. One algorithm, many dialects: the file names which one it expects, and the chapter's job is to read that name rather than guess.
+- [x] Question 3: What must never be silent? (a missing byte token, an unsupported dialect, a special token inferred from its name) - A missing byte token makes some input unrepresentable; an unsupported pre-tokenizer dialect or a special token inferred from its spelling rather than its declared id is a silent mis-tokenization. Lesson 4 refuses those instead of falling back, and byte fallback covers every byte only when its tokens exist.
+- [x] Question 4: What does a round trip actually prove? (bytes survive, text may not) - Bytes survive only when every byte maps to a token and decoding concatenates them back; text may not survive because normalization can merge distinct byte strings and special tokens are not ordinary text. Round-trip equality is therefore a byte-level check (the chapter's witness), not a bijection between strings and id sequences - Lesson 5.
 
 <!-- facts: tokenizer-witness.provenance -->
 *`scripts/tok-check.py`; runs the model family's reference tokenizer on the same fixtures and compares ids with the book's instrument; 15 of 15 fixtures agree; a mismatch is a failure, not a statistic. Raw numbers: `facts/tokenizer-witness.json`.*

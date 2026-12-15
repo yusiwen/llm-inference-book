@@ -605,10 +605,10 @@ Order the work so each step fails when it is wrong:
 
 ## Backfill
 
-- [ ] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?)
-- [ ] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs)
-- [ ] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch)
-- [ ] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement)
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The cache is the working set: 96.0 MiB at 4,096 tokens, growing linearly, and every decode step reads it; stored format changes bytes read per step more than it changes reserved bytes. At this model the measured f16-versus-packed gap shows the trade, and the 7B class is KV-bandwidth-bound while the 0.5B is dispatch-latency-bound (Lesson 4).
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Stored cache formats are quantization applied to KV: f16, packed 8-bit and f32 change bytes read per decode step and the integer-cache cost; Lesson 4 chooses by bytes read, not reserved size. Weight formats come from Part 2; the cache format is a per-engine gate (ADR-0006), not a property of the weights.
+- [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - The cache's layout, cells/spans and live-share pinning are the contract a device inherits: positions and spans are data, compaction changes addresses but not contents (checksum), and Chapter 25's CUDA attention reads this layout. Chapter 16 assigns the attention ops; Chapter 29 later refuses speculation on a packed KV cache because verify's dispatch band changes.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is the sharing invariant (pin the donor, refuse overwriting lent rows), the before/after checksum across compaction, and the versioned/checksummed session header that refuses an older engine rather than misreading it. Speed/storage is the region-growth table and the format comparison measured in bytes read per step; there is no single 'faster' answer without the model class.
 
 <!-- facts: engine-measure.provenance -->
 *`scripts/engine-measure.py`; runs the engine's own measurement tests (`cargo test --release measure`) and reads the KV geometry and footprint groups out of them, then recomputes every number from `KvFormat::row_elems` and refuses to write the artifact when the two disagree; on **Darwin 27.2.0, arm64**; one run of the engine's own measurement tests; the derived column is recomputed from `KvFormat::row_elems` and must equal the measured one. Command: see [the provenance index](../appendix/provenance.md#engine-measure). Raw numbers: `facts/engine-measure.json`.*

@@ -560,7 +560,8 @@ Deliberately break the mask in your own code and observe which test catches it. 
 
 ## Backfill
 
-- [ ] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?)
-- [ ] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs)
-- [ ] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch)
-- [ ] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement)
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - Ch 9's ledger showed softmax dominates the pointwise ops; here one layer's attention for one token at a 1,024-token prefix is 212 microseconds: the softmax is 24 microseconds (11 per cent), the two matmuls are the other 89 per cent, and the cache reads plus longer prefixes are the memory-side work later device chapters attack (Ch 22-25).
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Attention sums over cached bytes and projection weights: Q8_0/Q4_0 blocks from Part 2 feed the projections, and the KV cache's stored format is the quantization decision at this layer - Chapter 18 compares f16 and packed 8-bit by bytes read per decode step on the same 96.0 MiB region at 4,096 tokens that this chapter sizes.
+- [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Positions are data passed to the kernel rather than part of the graph's structure, and the cache layout plus mask are the contract a backend inherits; Chapter 16 assigns attention ops to a backend, and Chapter 25 implements the CUDA attention and KV kernels against this layout. The mask comment records why a padded batch can change a token's result when a kernel assumes one sequence.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is prefill/decode agreement against naive recomputation and the mask tests that say which off-by-one they catch; measurement is the 212-microsecond step and the cache-versus-rebuild comparison in Lesson 4, which is what makes the cache worth its memory. Chapters 27-28 generalise the gate and the timing protocol.
+

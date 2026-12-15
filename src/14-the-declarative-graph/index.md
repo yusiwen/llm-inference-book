@@ -509,10 +509,10 @@ field or carrying one it should not.
 
 ## Backfill
 
-- [ ] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?)
-- [ ] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs)
-- [ ] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch)
-- [ ] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement)
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The graph layer pays graph-build cost, not arithmetic: on the measured eight-step run the prefill graph costs 0.5 ms to build once and the decode graph 0.4 ms once, then every step reuses it; the per-token time is still the forward pass, which Chapter 20 measures as 3.98 ms per prompt token and 10.49 ms per generated token with 99.2 per cent in the forward.
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - The graph carries weights as opaque bytes with a dtype; the weight-format cost is the same as Part 2 and Chapter 15's fused ops only rearrange when activation values are computed, not what a weight costs. Quantization enters through the dispatch pair and the backend's support for those bytes (Ch 16, Ch 21+).
+- [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - The boundary becomes a field: every node gets a `backend` chosen by `assign_backends` (Chapter 16), and the graph's topology depends only on graph parameters, not positions or data, so the same graph is legal on another backend. The graph dump in Lesson 5 is how you see what will be dispatched.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is build/execute purity, topology validation and the visible dump; graph equality/reuse is testable because parameters must be equal while input data may differ. Speed is the measured two-build eight-step run and its reuse; the per-node trace is the measurement that shows where a step's time goes, and Chapters 27-28 later supply the gate and the A/B protocol.
 
 <!-- facts: graph.provenance -->
 *`scripts/graph.py`; runs the engine's CLI with its per-node trace and its rebuild log on, then reads the node list, the shapes, the edges and the per-node statistics out of the trace the visualizer consumes; on **arm64, Darwin 27.2.0, python 3.15.2**; a structural comparison of two node sequences (equal or not), and node counts read one run at a time; nothing here is averaged. Command: see [the provenance index](../appendix/provenance.md#graph). Raw numbers: `facts/graph.json`.*
