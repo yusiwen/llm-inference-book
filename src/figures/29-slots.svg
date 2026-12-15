@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 360" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="Serving slots against a bounded worker queue: requests wait in a bounded queue, the worker admits oldest-first into idle slots, ready slots share one batched forward per step, a lagging run is failed after a counted step bound, and a drain answers queued work while in-flight tokens finish.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-panel { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: .8; opacity: .75; }
+    .fig-a-queue { fill: #4d86b8; fill-opacity: .34; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-run { fill: #3f7f76; fill-opacity: .38; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-idle { fill: none; stroke: var(--quote-border, #4a6577); stroke-width: .9; stroke-dasharray: 4 3; opacity: .8; }
+    .fig-a-bad { fill: #b85c4d; fill-opacity: .32; stroke: #b85c4d; stroke-width: .9; }
+    .fig-a-drain { fill: #4f7a3a; fill-opacity: .26; stroke: #4f7a3a; stroke-width: .9; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.2; opacity: .85; fill: none; }
+    .fig-a-arrow { fill: var(--quote-border, #4a6577); opacity: .85; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .45; }
+  </style>
+  <text class="g-cap" x="24" y="24">SLOTS AGAINST A BOUNDED QUEUE</text>
+  <text class="g-s" x="24" y="44">one worker owns every slot; the queue carries concurrency, a counted bound carries failure</text>
+  <rect class="fig-a-panel" x="24" y="62" width="176" height="222"/>
+  <text class="g-lbl" x="36" y="80">requests in (bounded)</text>
+  <rect class="fig-a-queue" x="36" y="90" width="152" height="24" rx="2"/>
+  <text class="g-m" x="44" y="106">conv A - oldest</text>
+  <rect class="fig-a-queue" x="36" y="118" width="152" height="24" rx="2"/>
+  <text class="g-m" x="44" y="134">conv B</text>
+  <rect class="fig-a-queue" x="36" y="146" width="152" height="24" rx="2"/>
+  <text class="g-m" x="44" y="162">conv C</text>
+  <rect class="fig-a-queue" x="36" y="174" width="152" height="24" rx="2"/>
+  <text class="g-m" x="44" y="190">conv D</text>
+  <rect class="fig-a-bad" x="36" y="204" width="152" height="34" rx="2"/>
+  <text class="g-m" x="44" y="218">beyond queue_max:</text>
+  <text class="g-m" x="44" y="231">newest gets 503</text>
+  <text class="g-m" x="36" y="262">oldest waiters keep</text>
+  <text class="g-m" x="36" y="275">their place when the</text>
+  <text class="g-m" x="36" y="288">backlog is refused</text>
+  <path class="g-arrow" d="M202 168 L240 168"/>
+  <polygon class="fig-a-arrow" points="240,163 249,168 240,173"/>
+  <text class="g-m" x="202" y="154">admit</text>
+  <text class="g-m" x="202" y="190">oldest first</text>
+  <rect class="fig-a-panel" x="252" y="62" width="300" height="222"/>
+  <text class="g-lbl" x="266" y="80">slots on one arena</text>
+  <rect class="fig-a-run" x="266" y="90" width="272" height="34" rx="2"/>
+  <text class="g-m" x="276" y="111">slot 0 - conv A - decode</text>
+  <rect class="fig-a-run" x="266" y="130" width="272" height="34" rx="2"/>
+  <text class="g-m" x="276" y="151">slot 1 - conv B - decode</text>
+  <rect class="fig-a-idle" x="266" y="170" width="272" height="34" rx="2"/>
+  <text class="g-m" x="276" y="191">slot 2 - idle (prefix reuse keyed on cached_tokens)</text>
+  <rect class="fig-a-bad" x="266" y="214" width="272" height="44" rx="2"/>
+  <text class="g-m" x="276" y="231">slot 3 - lagging run: no progress for 64 steps</text>
+  <text class="g-m" x="276" y="247">-&gt; 500 "the run made no progress", slot freed</text>
+  <text class="g-m" x="266" y="274">one forward_batch per step: every ready slot rides it</text>
+  <line class="g-rule" x1="566" y1="62" x2="566" y2="284"/>
+  <rect class="fig-a-drain" x="580" y="62" width="206" height="222" rx="2"/>
+  <text class="g-lbl" x="592" y="80">drain (bounded)</text>
+  <text class="g-m" x="592" y="102">1 refuse new work (503)</text>
+  <text class="g-m" x="592" y="122">2 answer queued jobs at once</text>
+  <text class="g-m" x="604" y="136">(503 "server is draining")</text>
+  <text class="g-m" x="592" y="158">3 in-flight tokens finish</text>
+  <text class="g-m" x="592" y="178">4 deadline -&gt; Forced{in_flight}</text>
+  <text class="g-m" x="604" y="192">or Clean if all finished</text>
+  <text class="g-m" x="592" y="220">every job gets one answer:</text>
+  <text class="g-m" x="592" y="234">served, refused, or reported</text>
+  <text class="g-m" x="592" y="248">abandoned - never dropped</text>
+  <text class="g-m" x="592" y="270">requests_total - jobs_admitted</text>
+  <text class="g-m" x="592" y="283">is the backlog (channel + deque)</text>
+  <line class="g-rule" x1="24" y1="300" x2="786" y2="300"/>
+  <text class="g-m" x="24" y="318">Prefill is chunked: a long prompt bounds activation memory and interleaves with other slots' decode - at the cost of re-streaming weights per chunk.</text>
+  <text class="g-m" x="24" y="334">Batch cap keeps the step on the batched split-attention path; speculative sessions keep the per-slot run-to-completion loop, not the batch path.</text>
+  <text class="g-m" x="24" y="350">A lagging slot is failed on a counted bound, never waited on; a queued job is not a run yet, so waiting cannot trip a stall bound.</text>
+</svg>

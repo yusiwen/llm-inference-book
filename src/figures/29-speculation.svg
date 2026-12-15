@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 360" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="Speculative decoding: the draft proposes d tokens, the target verifies all rows in one forward, the accept loop keeps the prefix the target's sampler agrees with plus one bonus token, rejected KV rows are overwritten next round, and a speedup-versus-acceptance curve crosses the break-even line where speculation starts to pay.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-box { fill: #4d86b8; fill-opacity: .26; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-tgt { fill: #3f7f76; fill-opacity: .32; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-ok  { fill: #4f7a3a; fill-opacity: .28; stroke: #4f7a3a; stroke-width: .9; }
+    .fig-a-bad { fill: #b85c4d; fill-opacity: .30; stroke: #b85c4d; stroke-width: .9; }
+    .fig-a-curve { stroke: #3f7f76; stroke-width: 2.2; fill: none; opacity: .95; }
+    .fig-a-dash { stroke: #b85c4d; stroke-width: 1.3; stroke-dasharray: 5 4; opacity: .9; }
+    .fig-a-arrow { fill: var(--quote-border, #4a6577); opacity: .85; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.2; opacity: .85; fill: none; }
+    .g-axis { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .7; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .45; }
+  </style>
+  <text class="g-cap" x="24" y="24">THE SPECULATION TRADE</text>
+  <text class="g-s" x="24" y="44">draft proposes d tokens; the target verifies every row in one forward; keep only what the target's own sampler agrees with</text>
+  <rect class="fig-a-box" x="24" y="64" width="164" height="60" rx="2"/>
+  <text class="g-lbl" x="34" y="82">draft model</text>
+  <text class="g-m" x="34" y="98">d small forwards</text>
+  <text class="g-m" x="34" y="113">-&gt; d proposed tokens</text>
+  <path class="g-arrow" d="M188 94 L206 94"/>
+  <polygon class="fig-a-arrow" points="206,89 215,94 206,99"/>
+  <rect class="fig-a-tgt" x="216" y="64" width="192" height="60" rx="2"/>
+  <text class="g-lbl" x="226" y="82">target verify</text>
+  <text class="g-m" x="226" y="98">ONE forward, nt = d + 1</text>
+  <text class="g-m" x="226" y="113">-&gt; d + 1 logit rows</text>
+  <path class="g-arrow" d="M408 94 L426 94"/>
+  <polygon class="fig-a-arrow" points="426,89 435,94 426,99"/>
+  <rect class="fig-a-ok" x="436" y="64" width="190" height="60" rx="2"/>
+  <text class="g-lbl" x="446" y="82">accept loop</text>
+  <text class="g-m" x="446" y="98">sample target row by row</text>
+  <text class="g-m" x="446" y="113">keep equal prefix + first mismatch</text>
+  <path class="g-arrow" d="M626 94 L644 94"/>
+  <polygon class="fig-a-arrow" points="644,89 653,94 644,99"/>
+  <rect class="fig-a-ok" x="654" y="64" width="132" height="60" rx="2"/>
+  <text class="g-lbl" x="664" y="82">emit</text>
+  <text class="g-m" x="664" y="98">accepted prefix</text>
+  <text class="g-m" x="664" y="113">+ one bonus token</text>
+  <path class="g-arrow" d="M531 124 L531 142 L114 142 L114 126"/>
+  <polygon class="fig-a-arrow" points="109,128 114,119 119,128"/>
+  <text class="g-m" x="322" y="158" text-anchor="middle">rejected KV rows are overwritten next round - rollback is free (positions are data)</text>
+  <line class="g-rule" x1="24" y1="172" x2="786" y2="172"/>
+  <line class="g-axis" x1="60" y1="190" x2="60" y2="300"/>
+  <line class="g-axis" x1="60" y1="300" x2="450" y2="300"/>
+  <text class="g-m" x="66" y="196">speedup</text>
+  <text class="g-m" x="360" y="316">acceptance p -&gt;</text>
+  <rect class="fig-a-bad" x="60" y="252" width="390" height="48" fill-opacity=".14"/>
+  <line class="fig-a-dash" x1="60" y1="252" x2="450" y2="252"/>
+  <text class="g-m" x="70" y="246">break-even: speedup = 1</text>
+  <path class="fig-a-curve" d="M60 290 C150 286 200 272 236 252 S330 220 450 200"/>
+  <line class="fig-a-dash" x1="236" y1="190" x2="236" y2="300"/>
+  <text class="g-lbl" x="242" y="204">threshold p*</text>
+  <text class="g-m" x="80" y="278">below p*: serial is faster (speculation loses)</text>
+  <text class="g-m" x="312" y="240">above p*: the round pays</text>
+  <line class="g-rule" x1="470" y1="186" x2="470" y2="306"/>
+  <text class="g-lbl" x="486" y="196">cost model, per round</text>
+  <text class="g-m" x="486" y="216">E(d) = 1 + p1 + p1*p2 + ... + p1*...*pd</text>
+  <text class="g-m" x="486" y="234">cost = V(d+1) + d * t_draft</text>
+  <text class="g-m" x="486" y="252">speedup = E(d) * C_T(1) / cost</text>
+  <text class="g-m" x="486" y="276">same pair, same machine: q4_K_M d = 8 pays on code,</text>
+  <text class="g-m" x="486" y="290">loses on prose (acceptance collapses with depth);</text>
+  <text class="g-m" x="486" y="304">adaptive picks d from observed p and min-of-4 cost</text>
+  <line class="g-rule" x1="24" y1="326" x2="786" y2="326"/>
+  <text class="g-m" x="24" y="342">Identity first: greedy output byte-identical to sequential; refuse mirostat, grammar and packed KV; adaptive depth capped at d &lt;= 7.</text>
+  <text class="g-m" x="24" y="356">Length matters: a short-generation win can be a long-generation loss when acceptance decays.</text>
+</svg>

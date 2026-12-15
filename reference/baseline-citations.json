@@ -31,9 +31,57 @@
   },
   {
    "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/batch.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/metrics.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/mod.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/slot.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/toolcall.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
     "ch 14"
    ],
    "path": "crates/minfer-cli/src/server/viz.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 29"
+   ],
+   "path": "crates/minfer-cli/src/server/worker.rs",
    "resolved": true,
    "symbol": null
   },
