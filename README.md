@@ -29,7 +29,7 @@ survives in the code is the part that was measured, and that habit is what this 
 book describes minfer at the commit recorded in [`minfer.lock`](minfer.lock); its kernels are hand-written, from the AVX2 and NEON dot
 products to the CUDA matmuls, with no machine-learning framework underneath.
 
-**Status: writing.** Part 0 and Chapters 1-9 are written; the other 20 chapters are stubs whose outline, lesson checklists and
+**Status: writing.** Part 0 and Chapters 1-26 are written; Chapters 27, 28 and 29 are stubs whose outline, lesson checklists and
 acceptance criteria exist; the prose is being written one chapter at a time, and each chapter's
 figures ship with it. What is finished is the shape of the book, the
 [reference index](src/appendix/references.md), and the [audit](src/appendix/cuda-docs-audit.md) of the
@@ -58,7 +58,7 @@ Without Nix: `brew install mdbook` (0.5.x) and run the same commands.
 | `src/NN-<slug>/index.md` | one chapter per directory, English slug, fixed skeleton |
 | `src/figures/` | hand-authored SVGs, included inline so they follow the page theme |
 | `src/appendix/` | conventions, the decision map (82 ADRs), the reference index, measurements, the CUDA-tutorial audit, glossary, limits, where the code lives |
-| `FIGURES.md` | the figure plan: 46 planned figures, their batch order and acceptance test |
+| `FIGURES.md` | the figure plan: 63 planned figures, their batch order and acceptance test |
 | `starter/` | the reader's engine skeleton: six empty crates, a notes template, builds offline |
 | `minfer.lock` | the pinned minfer commit and the counts the book quotes - the only place the hash lives |
 | `reference/` | the citation inventory, resolved at that commit, plus the citations that must stay broken |

@@ -48,7 +48,7 @@ The first row is the argument for wrapping every call, and it is worth reading t
 - [ ] 1. Two languages, one boundary: FFI, opaque handles and the types that own them
 - [ ] 2. Allocation, pooling and release: why the pool recycles exact byte lengths and never frees
 - [ ] 3. Errors as results: the launch-severity helper, and the 144 call sites it prevents
-- [ ] 4. Bounded waits, stream synchronisation, and the failure a hung device must produce
+- [ ] 4. Bounded waits: stream synchronisation, and the failure a hung device must produce
 - [ ] 5. Linking: static and shared runtimes, and what the binary then requires at run time
 
 ### Lesson 1 · Two languages, one boundary

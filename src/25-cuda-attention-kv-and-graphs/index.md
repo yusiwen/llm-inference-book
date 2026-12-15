@@ -42,7 +42,7 @@ Decode has the opposite shape: one query against a long cache, so there is no sc
 ## Lessons
 
 - [ ] 1. Why the score matrix does not fit: tiling attention and normalizing on the fly
-- [ ] 2. The prefill attention kernel, read line by line against its CPU counterpart
+- [ ] 2. The prefill kernel: read line by line against its CPU counterpart
 - [ ] 3. The decode tail: fusing bias, RoPE, cache store and attention into one launch
 - [ ] 4. KV on the device: layout, packed formats, and the split-KV reduction
 - [ ] 5. CUDA Graphs: capture once, replay, and the conditions under which capture is unsafe

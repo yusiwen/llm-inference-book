@@ -63,7 +63,7 @@ That asymmetry is the chapter. A campaign's record has two defect rates: the rat
 - [ ] 2. One lever per experiment, and a decision rule written before the measurement
 - [ ] 3. The gate chain: correctness, then identity, then a delta above the noise floor
 - [ ] 4. Why most levers fail: the four failure shapes (wall-inert, parity-breaking, occupancy-negative, artifact)
-- [ ] 5. Device tiers and formula gates: what generalizes to a GPU you do not own
+- [ ] 5. What generalizes to a GPU you do not own: device tiers and formula gates
 
 ### Lesson 1 · Attribute before you optimize
 

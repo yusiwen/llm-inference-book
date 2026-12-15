@@ -47,7 +47,7 @@ Two of those columns are the chapter. **GFLOP/s** says how hard the kernel is wo
 
 - [ ] 1. Elementwise and gather: the kernels where memory hierarchy is the whole lesson
 - [ ] 2. Dequantize inside the multiply: why an engine never materializes floats
-- [ ] 3. Shared memory tiling, and the tile arithmetic that decides reuse
+- [ ] 3. Shared memory tiling: the tile arithmetic that decides reuse
 - [ ] 4. Tensor cores: fragments, layouts, and the f16 path that prefill uses
 - [ ] 5. The integer matmul: prefill with matrix-matrix, decode with matrix-vector, and the small-M problem
 
