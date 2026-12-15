@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 310" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="Bisecting a mismatch: compare inputs, then walk layer outputs against the reference dumps; the first divergent layer is split into attention and FFN and bisected inside one node until an operator is caught.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-ok   { fill: #4d86b8; fill-opacity: .40; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-bad  { fill: #b85c4d; fill-opacity: .48; stroke: var(--quote-border, #4a6577); stroke-width: 1.1; }
+    .fig-a-step { fill: #3f7f76; fill-opacity: .38; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.2; opacity: .8; fill: none; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+  </style>
+  <text class="g-cap" x="24" y="24">BISECTING A MISMATCH</text>
+  <text class="g-s" x="24" y="44">find the first divergent node by halving the graph - not by guessing at the last thing that looks wrong</text>
+  <rect x="40" y="66" width="128" height="42" rx="2" class="fig-a-ok"/>
+  <text class="g-lbl" x="104" y="86" text-anchor="middle">inputs</text>
+  <text class="g-m" x="104" y="100" text-anchor="middle">same ids + digest</text>
+  <rect x="188" y="66" width="128" height="42" rx="2" class="fig-a-ok"/>
+  <text class="g-lbl" x="252" y="86" text-anchor="middle">layer 0 out</text>
+  <text class="g-m" x="252" y="100" text-anchor="middle">equals reference</text>
+  <rect x="336" y="66" width="128" height="42" rx="2" class="fig-a-bad"/>
+  <text class="g-lbl" x="400" y="86" text-anchor="middle">layer 1 out</text>
+  <text class="g-m" x="400" y="100" text-anchor="middle">first mismatch</text>
+  <rect x="484" y="66" width="128" height="42" rx="2" class="fig-a-bad"/>
+  <text class="g-lbl" x="548" y="86" text-anchor="middle">layer 2 out</text>
+  <text class="g-m" x="548" y="100" text-anchor="middle">already wrong</text>
+  <rect x="632" y="66" width="128" height="42" rx="2" class="fig-a-bad"/>
+  <text class="g-lbl" x="696" y="86" text-anchor="middle">logits</text>
+  <text class="g-m" x="696" y="100" text-anchor="middle">red gate</text>
+  <path class="g-arrow" d="M170 87 L186 87 M318 87 L334 87 M466 87 L482 87 M614 87 L630 87"/>
+  <text class="g-m" x="400" y="130" text-anchor="middle">walk in order: the first divergence is the block to open</text>
+  <line class="g-rule" x1="24" y1="148" x2="786" y2="148"/>
+  <rect x="40" y="164" width="170" height="44" rx="2" class="fig-a-step"/>
+  <text class="g-lbl" x="125" y="183" text-anchor="middle">1 validate the inputs</text>
+  <text class="g-m" x="125" y="198" text-anchor="middle">prompt, token ids, digest</text>
+  <rect x="220" y="164" width="170" height="44" rx="2" class="fig-a-step"/>
+  <text class="g-lbl" x="305" y="183" text-anchor="middle">2 walk layer outputs</text>
+  <text class="g-m" x="305" y="198" text-anchor="middle">first mismatch wins</text>
+  <rect x="400" y="164" width="170" height="44" rx="2" class="fig-a-step"/>
+  <text class="g-lbl" x="485" y="183" text-anchor="middle">3 split attention / FFN</text>
+  <text class="g-m" x="485" y="198" text-anchor="middle">which half is already wrong</text>
+  <rect x="580" y="164" width="180" height="44" rx="2" class="fig-a-step"/>
+  <text class="g-lbl" x="670" y="183" text-anchor="middle">4 bisect inside the node</text>
+  <text class="g-m" x="670" y="198" text-anchor="middle">one variable, with a control arm</text>
+  <path class="g-arrow" d="M212 186 L218 186 M392 186 L398 186 M572 186 L578 186"/>
+  <line class="g-rule" x1="24" y1="232" x2="786" y2="232"/>
+  <text class="g-m" x="24" y="252">A layer dump names the first block; a per-node trace names the first node inside it; per-op timing says what changed.</text>
+  <text class="g-m" x="24" y="268">Every comparison needs a control arm that differs only in the property under test, and a perturbation needs a loud control.</text>
+  <text class="g-m" x="24" y="284">Write the first divergent node down, with the comparison that showed it. That is the deliverable.</text>
+  <text class="g-m" x="24" y="300">An intermediate buffer may be read only immediately after its own node runs.</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 300" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="The identity chain: a hashed fixture pins the artifact and its recorded ids, a per-op oracle checks a value computed independently, and end-to-end ids catch a fluent wrong answer; each comparison is bitwise or a named tolerance class.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-pin   { fill: #4d86b8; fill-opacity: .40; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-orc   { fill: #8f7ad1; fill-opacity: .38; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-ids   { fill: #3f7f76; fill-opacity: .42; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-tag   { fill: #4a6577; fill-opacity: .25; stroke: var(--quote-border, #4a6577); stroke-width: .6; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.2; opacity: .8; fill: none; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+  </style>
+  <text class="g-cap" x="24" y="24">THE IDENTITY CHAIN</text>
+  <text class="g-s" x="24" y="44">every comparison states its bar before it runs: equality is the default, a tolerance is a named class</text>
+  <rect x="60" y="66" width="200" height="56" rx="2" class="fig-a-pin"/>
+  <text class="g-lbl" x="160" y="87" text-anchor="middle">1 hashed fixture</text>
+  <text class="g-m" x="160" y="103" text-anchor="middle">sha256 the artifact first</text>
+  <text class="g-m" x="160" y="117" text-anchor="middle">the ids are tied to its bytes</text>
+  <rect x="305" y="66" width="200" height="56" rx="2" class="fig-a-orc"/>
+  <text class="g-lbl" x="405" y="87" text-anchor="middle">2 per-op oracle</text>
+  <text class="g-m" x="405" y="103" text-anchor="middle">expected value from outside</text>
+  <text class="g-m" x="405" y="117" text-anchor="middle">not mode A against mode B</text>
+  <rect x="550" y="66" width="200" height="56" rx="2" class="fig-a-ids"/>
+  <text class="g-lbl" x="650" y="87" text-anchor="middle">3 end-to-end ids</text>
+  <text class="g-m" x="650" y="103" text-anchor="middle">greedy tokens vs golden</text>
+  <text class="g-m" x="650" y="117" text-anchor="middle">exact ids catch fluent wrong</text>
+  <path class="g-arrow" d="M262 94 L303 94 M507 94 L548 94"/>
+  <rect x="100" y="134" width="120" height="20" rx="2" class="fig-a-tag"/>
+  <text class="g-m" x="160" y="148" text-anchor="middle">pinned: no drift</text>
+  <rect x="330" y="134" width="150" height="20" rx="2" class="fig-a-tag"/>
+  <text class="g-m" x="405" y="148" text-anchor="middle">bitwise or named class</text>
+  <rect x="590" y="134" width="120" height="20" rx="2" class="fig-a-tag"/>
+  <text class="g-m" x="650" y="148" text-anchor="middle">bitwise on ids</text>
+  <line class="g-rule" x1="24" y1="174" x2="786" y2="174"/>
+  <text class="g-m" x="24" y="194">Bitwise means byte equality: no threshold to tune, so the gate runs in CI without a statistical argument.</text>
+  <text class="g-m" x="24" y="210">A named class carries a bound, a cause, and the measured value printed beside every run.</text>
+  <text class="g-m" x="24" y="232">Where equality is impossible the class is named before measuring: a reordered reduction, or a whole-forward</text>
+  <text class="g-m" x="24" y="248">device comparison where the CPU quantizes activations while the device reads f32.</text>
+  <text class="g-m" x="24" y="270">Red on a link? The next move is a dump, a trace and a bisection to one node - not a re-run that hopes.</text>
+  <text class="g-m" x="24" y="286">A gate that has never failed has not been shown to test anything: break the code, watch it go red.</text>
+</svg>

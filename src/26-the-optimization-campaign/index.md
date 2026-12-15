@@ -181,6 +181,6 @@ Fix the decision rule in the record before the first measurement. A rule chosen 
 ## Backfill
 
 - [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - Lesson 1's decomposition, plus the gaps between kernels that a profiler cannot attribute to any of them.
-- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - the campaign's own longest argument: a packed cache that got its decode penalty from 1.239x to 0.9705x over three levers while its prefill penalty sat still, which is a trade with a shape, not a win.
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - the campaign's own longest argument: a packed cache that got its decode penalty from 1.239x to 0.9705x over three levers while its prefill penalty at head dimension 64 closed to 1.0102x once the dispatch gate admitted the shape, which is a trade with a shape, not a win.
 - [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Lesson 5: counts transfer across devices, ratios do not, and the seam is the place where a ratio becomes a policy.
 - [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Lesson 3's four links, and the audit that found the campaign's own records follow the identity rule nine times in ten and the bar rule once in six.

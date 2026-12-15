@@ -743,6 +743,14 @@
   },
   {
    "pages": [
+    "ch 27"
+   ],
+   "path": "src/graph/dot.rs",
+   "resolved": true,
+   "symbol": "dump_dot"
+  },
+  {
+   "pages": [
     "ch 15"
    ],
    "path": "src/graph/fusion.rs",
@@ -764,6 +772,14 @@
    "path": "src/graph/json.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/graph/json.rs",
+   "resolved": true,
+   "symbol": "runtime_gparams"
   },
   {
    "pages": [
@@ -881,6 +897,14 @@
   },
   {
    "pages": [
+    "ch 27"
+   ],
+   "path": "src/live.rs",
+   "resolved": true,
+   "symbol": "record_node"
+  },
+  {
+   "pages": [
     "ch 21"
    ],
    "path": "src/metal.rs",
@@ -921,11 +945,28 @@
   },
   {
    "pages": [
-    "ch 19"
+    "ch 19",
+    "ch 27"
    ],
    "path": "src/models/qwen2/graph.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/models/qwen2/graph/tests.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/models/qwen2/graph/tests/cuda_kv.rs",
+   "resolved": true,
+   "symbol": "a_session_resumed_from_disk_continues_bitwise"
   },
   {
    "pages": [
@@ -942,6 +983,22 @@
    "path": "src/models/rope_scaling.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/models/tests.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/models/tests.rs",
+   "resolved": true,
+   "symbol": "llama_greedy_tokens_match_the_pinned_llama_cpp_reference"
   },
   {
    "pages": [
@@ -1007,6 +1064,14 @@
    "path": "src/quants/avx2_correctness.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/quants/avx2_correctness.rs",
+   "resolved": true,
+   "symbol": "avx2_q8k_dots_match_scalar_bitwise"
   },
   {
    "pages": [
@@ -1147,6 +1212,38 @@
     "ch 9"
    ],
    "path": "src/vec_ops.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "src/vec_ops/tests.rs",
+   "resolved": true,
+   "symbol": "f16_dot_matches_the_scalar_oracle"
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "tests/fixtures/f6-fixtures.json",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "tests/fixtures/llama/reference_tokens.json",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 27"
+   ],
+   "path": "tests/fixtures/toy/toy-qwen2-f32.gguf",
    "resolved": true,
    "symbol": null
   }
