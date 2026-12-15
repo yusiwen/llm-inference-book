@@ -276,6 +276,10 @@ median block               step / mean of others 0.39, largest / mean 3.1x
 
 Read the two numbers against each other: the step is **1.63 times the mean magnitude of the other 31 weights** in that block. A weight of magnitude 0.0097 rounded to a grid of step 0.0159 can only be 0, +0.0159 or -0.0159 - one bit of information, not four. The block is not "quantized to 4 bits"; it is quantized to **about one bit for most of its values and four bits for the outlier**. In the median block the ratio is 0.39 instead of 1.63, which is the difference between "the grid fits the values" and "the grid is twice as coarse as the values".
 
+<figure class="book-figure">{{#include ../figures/04-block-error.svg}}</figure>
+
+*Figure 4.2 - one outlier sets the block's scale, so the other values round to a coarser grid than they need; the error a block sees is the gap between the grid and the values it rounds.*
+
 Two engineering responses, both outside this chapter but worth naming so Chapter 5's trade-offs make sense:
 
 - **Clip the block.** Choose the scale from a high percentile instead of the maximum, so the outlier saturates and the other 31 keep their resolution. That is what activation quantization does by default (Chapter 6), and it is why a naive quantizer's first attempt is usually worse than the file you downloaded.

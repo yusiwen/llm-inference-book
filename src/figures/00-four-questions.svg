@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 300" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="A routing map of four questions to the parts that answer them: where the time goes, why the weights are bytes, where the engine-device boundary lives, and how to know it is right and fast.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-q  { fill: #4d86b8; fill-opacity: .26; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-a1 { fill: #3f7f76; fill-opacity: .30; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-a2 { fill: #4f7a3a; fill-opacity: .26; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .g-arrow { stroke: var(--quote-border, #4a6577); stroke-width: 1.1; opacity: .8; fill: none; }
+    .fig-a-arrow { fill: var(--quote-border, #4a6577); opacity: .8; }
+  </style>
+  <text class="g-cap" x="24" y="24">FOUR QUESTIONS, FOUR DOORS</text>
+  <text class="g-s" x="24" y="44">enter by the question you are stuck on; the chapters are a reference, not a novel</text>
+  <rect class="fig-a-q" x="24" y="64" width="320" height="44" rx="2"/>
+  <text class="g-lbl" x="36" y="82">Where does the time go?</text>
+  <text class="g-m" x="36" y="97">compute or bandwidth, and how do I tell?</text>
+  <path class="g-arrow" d="M344 86 L390 86"/>
+  <polygon class="fig-a-arrow" points="390,81 399,86 390,91"/>
+  <rect class="fig-a-a1" x="400" y="64" width="386" height="44" rx="2"/>
+  <text class="g-m" x="412" y="82">Chapters 1 and 22 - the ceiling, then the streaming rate;</text>
+  <text class="g-m" x="412" y="97">Chapter 28 puts a noise floor under the measurement.</text>
+  <rect class="fig-a-q" x="24" y="120" width="320" height="44" rx="2"/>
+  <text class="g-lbl" x="36" y="138">Why are the weights bytes instead of floats?</text>
+  <text class="g-m" x="36" y="153">what quantization buys and what it costs</text>
+  <path class="g-arrow" d="M344 142 L390 142"/>
+  <polygon class="fig-a-arrow" points="390,137 399,142 390,147"/>
+  <rect class="fig-a-a1" x="400" y="120" width="386" height="44" rx="2"/>
+  <text class="g-m" x="412" y="138">Chapters 2-5 - the file, blocks and K-quants;</text>
+  <text class="g-m" x="412" y="153">Chapters 6-8 show the arithmetic that reads them.</text>
+  <rect class="fig-a-q" x="24" y="176" width="320" height="44" rx="2"/>
+  <text class="g-lbl" x="36" y="194">Where does the engine-device boundary live?</text>
+  <text class="g-m" x="36" y="209">graph, backend seam, dispatch</text>
+  <path class="g-arrow" d="M344 198 L390 198"/>
+  <polygon class="fig-a-arrow" points="390,193 399,198 390,203"/>
+  <rect class="fig-a-a2" x="400" y="176" width="386" height="44" rx="2"/>
+  <text class="g-m" x="412" y="194">Chapters 14-20 - the declarative graph, registry and KV;</text>
+  <text class="g-m" x="412" y="209">Chapter 21 and 23-24 - the backend seam and its kernels.</text>
+  <rect class="fig-a-q" x="24" y="232" width="320" height="44" rx="2"/>
+  <text class="g-lbl" x="36" y="250">How do I know it is right and how do I know it is faster?</text>
+  <text class="g-m" x="36" y="265">identity gate, measurement, a trade verdict</text>
+  <path class="g-arrow" d="M344 254 L390 254"/>
+  <polygon class="fig-a-arrow" points="390,249 399,254 390,259"/>
+  <rect class="fig-a-a2" x="400" y="232" width="386" height="44" rx="2"/>
+  <text class="g-m" x="412" y="250">Chapters 27-28 - bitwise identity and interleaved A/B;</text>
+  <text class="g-m" x="412" y="265">Chapter 29 prices the speculation trade the same way.</text>
+  <text class="g-m" x="24" y="294">Every answer is one of four labels: measured, reported, arithmetic on stated assumptions, or my judgement.</text>
+</svg>

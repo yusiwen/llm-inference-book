@@ -22,6 +22,10 @@ If the shapes are still abstract when Chapter 1 arrives, read the appendix's [On
 
 The rest of this page is the contract you are agreeing to, the machines and files to pick, the tree to create, the notes file to keep - and a routing map so that the other twenty-nine chapters are a reference you can enter anywhere, not a novel you must read in order.
 
+<figure class="book-figure">{{#include ../figures/00-book-map.svg}}</figure>
+
+*Figure 0.1 - the build ladder: six parts, their chapter ranges, and the one rung (Part 5) whose runs need hardware; each rung compiles on the one below.*
+
 ## What you'll be able to do
 
 - Say which model file, which machine and which toolchain you will use for the whole book, and why that choice will not change halfway through.
@@ -60,6 +64,10 @@ Two of the labels are worth practising now, because you will use them in your ow
 - `4.68 GB` for the 7B model's file is **reported** - it is the size Hugging Face lists - but `4.68 GB / 198 GB/s = 23.6 ms` is **arithmetic** on it, and the resulting 42 tokens per second is a ceiling, not a forecast.
 
 **Being right comes before being fast.** The correctness gate arrives in Chapter 27, which is late, and that is deliberate: by then you have something worth gating. But the *habit* starts in Chapter 1, with the rule that every kernel gets an obviously-correct scalar version first, and every optimisation is checked against it. An optimisation without an oracle is indistinguishable from a bug that makes the numbers smaller.
+
+<figure class="book-figure">{{#include ../figures/00-four-questions.svg}}</figure>
+
+*Figure 0.2 - the four questions this book answers, and the parts that answer each; enter by the question you are stuck on.*
 
 <!-- no-code: this lesson is a contract about how numbers get into the book; what enforces it is this repository's gate (`scripts/verify.sh`), not a function in the engine. -->
 

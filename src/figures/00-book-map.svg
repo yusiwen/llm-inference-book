@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 390" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="The build ladder: six parts and their chapter ranges stacked from the ground truth to proving it, each rung building on the one below; the devices rung is marked as needing graphics hardware for its runs.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .96; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-lbl { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .95; }
+    .fig-a-rung { fill: #4d86b8; fill-opacity: .26; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-gpu { fill: #b85c4d; fill-opacity: .30; stroke: #b85c4d; stroke-width: .9; }
+    .fig-a-badge { fill: #4f7a3a; fill-opacity: .28; stroke: #4f7a3a; stroke-width: .8; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .45; }
+  </style>
+  <text class="g-cap" x="24" y="24">THE BUILD LADDER: SIX PARTS, ONE ENGINE</text>
+  <text class="g-s" x="24" y="44">each rung compiles on top of the one below; the device rung is the one that needs hardware for its runs</text>
+  <rect class="fig-a-badge" x="60" y="62" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="80">Part 6 - Proving It</text>
+  <text class="g-m" x="72" y="95">Chapters 27-29: identity gate, measurement, serving and speculation</text>
+  <text class="g-m" x="620" y="88">any laptop</text>
+  <rect class="fig-a-gpu" x="60" y="112" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="130">Part 5 - Devices</text>
+  <text class="g-m" x="72" y="145">Chapters 21-26: Metal, CUDA seam, kernels, attention, campaign</text>
+  <rect class="fig-a-gpu" x="620" y="122" width="154" height="22" rx="2"/>
+  <text class="g-m" x="630" y="137">needs a GPU for the runs</text>
+  <rect class="fig-a-rung" x="60" y="162" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="180">Part 4 - The Graph</text>
+  <text class="g-m" x="72" y="195">Chapters 14-20: declarative graph, registry, arena, KV, loop</text>
+  <text class="g-m" x="620" y="188">any laptop</text>
+  <rect class="fig-a-rung" x="60" y="212" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="230">Part 3 - Language</text>
+  <text class="g-m" x="72" y="245">Chapters 11-13: tokenizer, chat template, sampling, constraints</text>
+  <text class="g-m" x="620" y="238">any laptop</text>
+  <rect class="fig-a-rung" x="60" y="262" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="280">Part 2 - Arithmetic</text>
+  <text class="g-m" x="72" y="295">Chapters 6-10: dot product, SIMD, GEMV/GEMM, attention</text>
+  <text class="g-m" x="620" y="288">any laptop</text>
+  <rect class="fig-a-rung" x="60" y="312" width="520" height="42" rx="2"/>
+  <text class="g-lbl" x="72" y="330">Part 1 - The Ground Truth</text>
+  <text class="g-m" x="72" y="345">Chapters 1-5: one token, the file, blocks and bytes</text>
+  <text class="g-m" x="620" y="338">any laptop</text>
+  <line class="g-rule" x1="24" y1="52" x2="24" y2="354"/>
+  <text class="g-m" x="24" y="372">The device lane is optional reading if you have no GPU: its transferable part is the seam, not the hardware.</text>
+</svg>
