@@ -1,7 +1,7 @@
 # Chapter 24 · CUDA III: The Kernel Ladder
 
 > - **Compute tier**: ⚠️ needs an NVIDIA GPU; every kernel here is a re-implementation you can run on rented time
-> - **Status**: written - six kernels are compiled, checked against a host reference and timed on a GB10 by `scripts/ladder/ladder.cu`, including the q4_0 pair that carries a real model; what is *not* here is attention (Chapter 25) or the campaign that chooses between these kernels under load (Chapter 26)
+> - **Status**: written - seven kernels are compiled, checked against a host reference and timed on a GB10 by `scripts/ladder/ladder.cu`, including the q4_0 pair that carries a real model and the int8 MMA prefill rung; what is *not* here is attention (Chapter 25) or the campaign that chooses between these kernels under load (Chapter 26)
 > - **Build step S24**: Four kernels in order: elementwise, dequantize-and-gather, a tiled f16 GEMM using tensor-core fragments, and an integer matmul for prefill plus a matrix-vector path for decode.
 > - **Rule of this book**: Attention kernels are Chapter 25. This chapter is the matmul family, and the ladder is cumulative: each rung is written only after the previous one passes the identity gate.
 
@@ -14,14 +14,15 @@ Every rung here is measured **and checked**, because a fast wrong kernel is wors
 <!-- facts: ladder.ladder-kernels -->
 | Rung | Shape | Time | GFLOP/s | Max abs diff | Tolerance | Passes |
 |---|---|---|---|---|---|---|
-| `eltwise_relu` | 32 Mi floats | 1,101 us | 0.0 | 0.0e+00 | 0e+00 | yes |
+| `eltwise_relu` | 32 Mi floats | 1,114 us | 0.0 | 0.0e+00 | 0e+00 | yes |
 | `gather_embed` | 32 rows x 1024 | 4 us | 0.0 | 0.0e+00 | 0e+00 | yes |
-| `gemm_naive` | 512 x 512 x 512 | 162 us | 1,655.5 | 0.0e+00 | 2e-03 | yes |
-| `gemm_tiled` | 512 x 512 x 512 | 117 us | 2,287.1 | 0.0e+00 | 2e-03 | yes |
-| `gemm_naive_2048` | 2,048 x 2,048 x 2,048 | 9,466 us | 1,814.9 | - | not checked | timing only |
-| `gemm_tiled_2048` | 2,048 x 2,048 x 2,048 | 7,099 us | 2,420.1 | - | not checked | timing only |
-| `gemv_q4_decode` | 4096 x 4096, M=1 | 253 us | 132.7 | 0.0e+00 | 5e-03 | yes |
-| `gemm_q4_prefill16` | 4096 x 4096, M=16 | 1,697 us | 316.4 | 0.0e+00 | 5e-03 | yes |
+| `gemm_naive` | 512 x 512 x 512 | 161 us | 1,666.0 | 0.0e+00 | 2e-03 | yes |
+| `gemm_tiled` | 512 x 512 x 512 | 117 us | 2,291.3 | 0.0e+00 | 2e-03 | yes |
+| `gemm_naive_2048` | 2,048 x 2,048 x 2,048 | 9,654 us | 1,779.6 | - | not checked | timing only |
+| `gemm_tiled_2048` | 2,048 x 2,048 x 2,048 | 7,085 us | 2,424.9 | - | not checked | timing only |
+| `gemv_q4_decode` | 4096 x 4096, M=1 | 252 us | 133.4 | 0.0e+00 | 5e-03 | yes |
+| `gemm_q4_prefill16` | 4096 x 4096, M=16 | 1,688 us | 318.1 | 0.0e+00 | 5e-03 | yes |
+| `gemm_q4_q8_mma_prefill16` | 4096 x 4096, M=16 (int8 mma) | 110 us | 4,896.7 | 0.0e+00 | 5e-03 | yes |
 
 Every rung is compared with a host reference before it is timed, and the deviation is printed beside the speed. The deviations are exactly zero here, which is worth explaining rather than celebrating: the test data is small integer multiples, and both paths sum in the same order, so there is nothing for the two to disagree about. On real weights the same comparison lands in the 1e-5 range and the tolerance column is what decides - which is why it is a column and not a sentence.
 <!-- /facts -->
@@ -65,7 +66,7 @@ __global__ void silu_f32(float* y, int n) {
 ```
 <!-- /code -->
 
-Five lines and a transcendental: `expf` is not free, and yet the measured 1,099 us for 32 Mi floats is the same figure Chapter 22 got for a plain ReLU over the same buffer. **The arithmetic vanished into the memory time.** That is the whole lesson of the rung, and it recurs at every level: on this machine, a kernel that streams data is a bandwidth measurement with some instructions attached, and the instructions only start to matter once you have removed the streaming.
+Five lines and a transcendental: `expf` is not free, and yet the measured 1,114 us for 32 Mi floats is the same figure Chapter 22 got for a plain ReLU over the same buffer. **The arithmetic vanished into the memory time.** That is the whole lesson of the rung, and it recurs at every level: on this machine, a kernel that streams data is a bandwidth measurement with some instructions attached, and the instructions only start to matter once you have removed the streaming.
 
 A **gather** is the same shape with an indirection. The embedding lookup copies `n_rows` rows out of a table the size of the vocabulary:
 
@@ -104,19 +105,20 @@ The measured cost of doing it this way, on a real shape:
 <!-- facts: ladder.ladder-kernels -->
 | Rung | Shape | Time | GFLOP/s | Max abs diff | Tolerance | Passes |
 |---|---|---|---|---|---|---|
-| `eltwise_relu` | 32 Mi floats | 1,101 us | 0.0 | 0.0e+00 | 0e+00 | yes |
+| `eltwise_relu` | 32 Mi floats | 1,114 us | 0.0 | 0.0e+00 | 0e+00 | yes |
 | `gather_embed` | 32 rows x 1024 | 4 us | 0.0 | 0.0e+00 | 0e+00 | yes |
-| `gemm_naive` | 512 x 512 x 512 | 162 us | 1,655.5 | 0.0e+00 | 2e-03 | yes |
-| `gemm_tiled` | 512 x 512 x 512 | 117 us | 2,287.1 | 0.0e+00 | 2e-03 | yes |
-| `gemm_naive_2048` | 2,048 x 2,048 x 2,048 | 9,466 us | 1,814.9 | - | not checked | timing only |
-| `gemm_tiled_2048` | 2,048 x 2,048 x 2,048 | 7,099 us | 2,420.1 | - | not checked | timing only |
-| `gemv_q4_decode` | 4096 x 4096, M=1 | 253 us | 132.7 | 0.0e+00 | 5e-03 | yes |
-| `gemm_q4_prefill16` | 4096 x 4096, M=16 | 1,697 us | 316.4 | 0.0e+00 | 5e-03 | yes |
+| `gemm_naive` | 512 x 512 x 512 | 161 us | 1,666.0 | 0.0e+00 | 2e-03 | yes |
+| `gemm_tiled` | 512 x 512 x 512 | 117 us | 2,291.3 | 0.0e+00 | 2e-03 | yes |
+| `gemm_naive_2048` | 2,048 x 2,048 x 2,048 | 9,654 us | 1,779.6 | - | not checked | timing only |
+| `gemm_tiled_2048` | 2,048 x 2,048 x 2,048 | 7,085 us | 2,424.9 | - | not checked | timing only |
+| `gemv_q4_decode` | 4096 x 4096, M=1 | 252 us | 133.4 | 0.0e+00 | 5e-03 | yes |
+| `gemm_q4_prefill16` | 4096 x 4096, M=16 | 1,688 us | 318.1 | 0.0e+00 | 5e-03 | yes |
+| `gemm_q4_q8_mma_prefill16` | 4096 x 4096, M=16 (int8 mma) | 110 us | 4,896.7 | 0.0e+00 | 5e-03 | yes |
 
 Every rung is compared with a host reference before it is timed, and the deviation is printed beside the speed. The deviations are exactly zero here, which is worth explaining rather than celebrating: the test data is small integer multiples, and both paths sum in the same order, so there is nothing for the two to disagree about. On real weights the same comparison lands in the 1e-5 range and the tolerance column is what decides - which is why it is a column and not a sentence.
 <!-- /facts -->
 
-253 us to read 9.5 MB is about **37 GB/s** - fifteen per cent of the machine's streaming rate, which Chapter 22 measured at 247 GB/s. The gap is not the unpacking arithmetic; it is the access pattern. One thread per row means the 32 lanes of a warp are reading 32 different rows, exactly the `gemv_row` shape Chapter 22 measured at 64 per cent of stream. A real `mmvq` kernel fixes that with a different assignment - several threads per row, or a warp per row with a strided walk - and this chapter's rung is deliberately the naive version so the number it produces is the size of the problem.
+252 us to read 9.5 MB is about **38 GB/s** - fifteen per cent of the machine's streaming rate, which Chapter 22 measured at 247 GB/s. The gap is not the unpacking arithmetic; it is the access pattern. One thread per row means the 32 lanes of a warp are reading 32 different rows, exactly the `gemv_row` shape Chapter 22 measured at 64 per cent of stream. A real `mmvq` kernel fixes that with a different assignment - several threads per row, or a warp per row with a strided walk - and this chapter's rung is deliberately the naive version so the number it produces is the size of the problem.
 
 ### Lesson 3 · Shared memory tiling
 
@@ -127,13 +129,13 @@ The tile arithmetic, which is the part to write down before the code: with a TIL
 <!-- facts: ladder.ladder-tiling -->
 | f16 GEMM, naive against 16 x 16 tiled | Time | GFLOP/s | Speedup |
 |---|---|---|---|
-| 512 cubed - operands about 1 MB, L2-resident | 162 -> **117 us** | 1,656 -> 2,287 | **1.38x** |
-| 2,048 cubed - operands about 24 MB, past most of the cache | 9,466 -> **7,099 us** | 1,815 -> 2,420 | **1.33x** |
+| 512 cubed - operands about 1 MB, L2-resident | 161 -> **117 us** | 1,666 -> 2,291 | **1.37x** |
+| 2,048 cubed - operands about 24 MB, past most of the cache | 9,654 -> **7,085 us** | 1,780 -> 2,425 | **1.36x** |
 
-Both rows land near **1.35x**, against a ceiling of 16x, and the honest reading is that this instrument does not isolate what tiling is worth. Reason: all four kernels give each thread exactly one output element, so the arithmetic intensity is 1 - one multiply-accumulate per pair of loads - and at that intensity the shared-memory tile saves the same fraction whatever the problem size, because L2 was already absorbing the difference. A production GEMM (the engine's `mmq_nt_kernel`, and `gemm_wmma` before it) gives each thread a whole sub-tile of outputs held in registers, which is what turns a 16 x 16 shared tile into a reuse factor in the hundreds.
+Both rows land near **1.36x**, against a ceiling of 16x, and the honest reading is that this instrument does not isolate what tiling is worth. Reason: all four kernels give each thread exactly one output element, so the arithmetic intensity is 1 - one multiply-accumulate per pair of loads - and at that intensity the shared-memory tile saves the same fraction whatever the problem size, because L2 was already absorbing the difference. A production GEMM (the engine's `mmq_nt_kernel`, and `gemm_wmma` before it) gives each thread a whole sub-tile of outputs held in registers, which is what turns a 16 x 16 shared tile into a reuse factor in the hundreds.
 <!-- /facts -->
 
-**Both rows land near 1.35x, against a ceiling of 16x** - and the honest reading is that *this instrument does not isolate what tiling is worth*. The reason is in the kernels, not the machine: all four give each thread exactly **one** output element, so the arithmetic intensity is one multiply-accumulate per pair of loads. At that intensity the shared tile saves the same fraction at any problem size, because the loads it saves were already being served by L2 - and the 2,048-cubed row proves it, since making the problem eight times larger changed the speedup by two per cent.
+**Both rows land near 1.36x, against a ceiling of 16x** - and the honest reading is that *this instrument does not isolate what tiling is worth*. The reason is in the kernels, not the machine: all four give each thread exactly **one** output element, so the arithmetic intensity is one multiply-accumulate per pair of loads. At that intensity the shared tile saves the same fraction at any problem size, because the loads it saves were already being served by L2 - and the 2,048-cubed row proves it, since making the problem eight times larger left the speedup where it was.
 
 What a production GEMM does differently is give each thread a *sub-tile* of outputs held in registers, so one load of a shared-memory value feeds eight or sixteen multiply-accumulates instead of one. That is what `mmq_nt_kernel`'s double-buffered arena below is for, and it is why a real kernel's reuse factor is in the hundreds while this chapter's is sixteen. The tile arithmetic is still the right thing to write down first - it just needs to be applied to a kernel that has been written to collect on it.
 
@@ -172,7 +174,7 @@ Three facts in three lines. The template arguments are the *instruction shape* (
 
 The arrays are the second fact: `fa[4]`, `fb[2]`, `fc[2][ODC]` - the kernel keeps several fragments live per warp so that consecutive `mma_sync`s have their operands already loaded, and the register pressure that creates is what `__launch_bounds__` is trading against. **This is what a warp-level matrix instruction buys and demands**: one instruction for 8,192 multiply-accumulates, in exchange for giving up control over where the operands live.
 
-The measured rung: **2,252 GFLOP/s** on a 512-cubed problem, from a kernel that spends most of its time loading. A properly blocked tensor-core GEMM on this part reaches an order of magnitude more, because at 512 cubed there is not enough work to hide anything - the same lesson as Lesson 3, one rung up.
+The measured rung: **2,291 GFLOP/s** on a 512-cubed problem, from a kernel that spends most of its time loading. A properly blocked tensor-core GEMM on this part reaches an order of magnitude more, because at 512 cubed there is not enough work to hide anything - the same lesson as Lesson 3, one rung up.
 
 ### Lesson 5 · The integer matmul, and the small-M problem
 
@@ -201,8 +203,8 @@ Then the shape. The same packed weights, at one token and at sixteen:
 <!-- facts: ladder.ladder-shapes -->
 | q4_0 4096 x 4096 weights | Time | Per token | Weights read |
 |---|---|---|---|
-| decode, M = 1 | 253 us | **253 us** | 9.5 MB |
-| prefill, M = 16 | 1,697 us | **106 us** | 9.7 MB |
+| decode, M = 1 | 252 us | **252 us** | 9.5 MB |
+| prefill, M = 16 | 1,688 us | **105 us** | 9.7 MB |
 | per-token ratio | | **0.42x** | |
 
 Sixteen tokens at once cost **0.42x of one token per token**, so the batch paid: the same weight bytes were unpacked once and used sixteen times. That is the whole economy of a prefill kernel, and it is a *loop-order* property, not a hardware one - unpack the q4_0 block outside the activation loop and the cost is amortised; unpack it inside and batching looks pointless. The first version of this instrument had the loops the wrong way round and reported 0.97x: the wrong number is easy to produce, and the right one requires knowing which loop the unpacking belongs outside of.
@@ -276,6 +278,19 @@ That name is the whole numeric contract: `m16n8k32` is a 16-token by 8-row outpu
 
 The elisions skip a comment line between the MMA loop and the rescale, and the three enclosing loop headers before the final block (`for (int nh = 0; nh < 2; nh++)`, `for (int h = 0; h < 2; h++)` and `for (int l = 0; l < 4; l++)` at the rescale level); every quoted line is in the source in this order. Read the last block as the accounting of one quantized block: `clow` is the int32 sum of 32 products, `da` is the activation block's scale, `dsv` is the weight block's scale, and the rescale happens in f32. Inside the block the sum is exact and associative - integer addition is - so the only rounding is in the f32 scale product and in accumulating `sum[...]` across k-blocks. `HAS_OFF` is the rank-1 correction for the min-carrying formats: a K-quant's nibbles stay unsigned, so the weight is $d s \cdot q - d_{\min} m$, and the constant offset times the activation block sum (`sa`) restores the value. That is what "int8 GEMM" means here: exact integer sums per block, f32 block scales, weights still read in their on-disk format (no f16 dequantisation pass), activations quantised to q8_0 once per launch. It is also where the tolerance class comes from - integer sums per block are exact, but the f32 rescale is not the CPU q8_0 dot path's association. `q6_K` is the same kernel with `KSPLIT = 2`: two `m16n8k16` calls with separate int accumulators, because its scales live on 16-element sub-blocks.
 
+The same weights and shape, measured in this chapter's instrument once through the scalar unpack-and-dot loop and once through this instruction:
+
+<!-- facts: ladder.ladder-mma -->
+| Prefill at 4096 x 4096, M = 16 | Time | GFLOP/s | Max abs diff | Tolerance | Passes |
+|---|---|---|---|---|---|
+| scalar unpack-and-dot (rung 5) | 1,688 us | 318.1 | 0.0e+00 | 5e-03 | yes |
+| int8 MMA `m16n8k32` + f32 rescale | 110 us | 4,896.7 | 0.0e+00 | 5e-03 | yes |
+
+The two rows read the same q4_0 weight bytes at the same shape; the second quantises the activations to q8_0 blocks and sends the product through `mma.m16n8k32`, then rescales the int32 accumulator in f32 per 32-k block. The MMA row is **15.4x faster** than this chapter's scalar loop - not a comparison with the engine's kernel, which tiles and stages this shape further.
+
+Both deviations are zero against a host reference built from the same bytes: the int32 sum inside a block is exact, and the f32 block rescale reproduces the host's order, which is why the comparison class beside it is a named tolerance rather than a byte claim.
+<!-- /facts -->
+
 **The launch is a gate on the shape and the dtype.** The engine's prefill decision is not "bigger than a warp" but a short predicate over `nt`, the inner dimension, the tensor type and the device's capability:
 
 <!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@e844591 -->
@@ -331,11 +346,12 @@ Filled in, with the shape and the bound for each rung:
 
 | Kernel | Shape | Bound by | Measured | Passes the identity gate? |
 |---|---|---|---|---|
-| elementwise | 32 Mi floats | bandwidth | 1,099 us | yes (exact) |
+| elementwise | 32 Mi floats | bandwidth | 1,114 us | yes (exact) |
 | gather / embedding | 32 x 1024 | dependency, not bandwidth | 4 us | yes (exact) |
-| tiled f16 GEMM | 512 cubed | latency hiding (L2-resident) | 119 us, 2,252 GFLOP/s | yes (0 deviation) |
-| int8 matmul (prefill) | 4096 x 4096, M=16 | unpacking, amortised across 16 rows | 1,694 us | yes |
-| matrix-vector (decode) | 4096 x 4096, M=1 | strided reads, 37 GB/s | 253 us | yes |
+| tiled f16 GEMM | 512 cubed | latency hiding (L2-resident) | 117 us, 2,291 GFLOP/s | yes (0 deviation) |
+| int8 matmul (prefill, scalar loop) | 4096 x 4096, M=16 | unpacking, amortised across 16 rows | 1,688 us | yes |
+| int8 MMA (prefill, `m16n8k32` + rescale) | 4096 x 4096, M=16 | integer MMA pipe, per-block f32 rescale | 110 us, 4,897 GFLOP/s | yes (0 deviation) |
+| matrix-vector (decode) | 4096 x 4096, M=1 | strided reads, 38 GB/s | 252 us | yes |
 
 ## Project
 
@@ -356,7 +372,7 @@ Record the shape, the tile size and the throughput for every kernel. A number wi
 - The dispatch threshold is measured, not copied from another engine's documentation.
 
 <!-- facts: ladder.provenance -->
-*`scripts/ladder/ladder.cu`; compiles six kernels - elementwise, gather, naive f16 GEMM, tiled f16 GEMM, q4_0 GEMV at M=1 and the same q4_0 weights at M=16 - and checks each against a host reference from the same bytes before timing it; 20 runs; per-kernel milliseconds, GFLOP/s, the maximum absolute deviation from the reference and the tolerance it is compared against, plus the tile arithmetic and the per-token cost at both shapes. Command: see [the provenance index](../appendix/provenance.md#ladder). Raw numbers: `facts/ladder.json`.*
+*`scripts/ladder/ladder.cu`; compiles seven kernels - elementwise, gather, naive f16 GEMM, tiled f16 GEMM, q4_0 GEMV at M=1, the same q4_0 weights at M=16, and the same weights and shape through the int8 tensor-core MMA with q8_0 activations - and checks each against a host reference from the same bytes before timing it; 20 runs; per-kernel milliseconds, GFLOP/s, the maximum absolute deviation from the reference and the tolerance it is compared against, plus the tile arithmetic, the per-token cost at both shapes and the scalar-loop versus int8-MMA comparison at M=16. Command: see [the provenance index](../appendix/provenance.md#ladder). Raw numbers: `facts/ladder.json`.*
 <!-- /facts -->
 
 ## Reading
@@ -372,4 +388,4 @@ Record the shape, the tile size and the throughput for every kernel. A number wi
 - [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - every rung in this chapter is labelled with its bound, and Lesson 5 shows the two shapes of the same kernel landing on different sides of the line.
 - [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Lesson 2: 9 MB instead of 64 MB, materialised never, unpacked with one mask per four values and multiplied with `__dp4a` on the decode path; Lesson 5: the same bytes read raw by the int8 `mma` on the prefill path.
 - [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Lesson 5's dispatch table: the graph emits one matmul and the backend picks the kernel from the shape and dtype through `src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout`, which is Chapter 16's `supports_op` earning its keep.
-- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - the deviation and tolerance columns beside every timing, and the two shapes that showed a loop order is worth 2.4x while a tile is worth 1.35x in a kernel written to collect on neither.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - the deviation and tolerance columns beside every timing, and the two shapes that showed a loop order is worth 2.4x while a tile is worth 1.36x in a kernel written to collect on neither.

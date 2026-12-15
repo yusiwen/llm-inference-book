@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Chapter 24's five-rung matmul ladder on a CUDA machine and write facts/ladder.json.
+"""Run Chapter 24's matmul ladder on a CUDA machine and write facts/ladder.json.
 
 Every rung is checked against a host reference before it is timed, so the artifact carries a correctness column
 next to the speed one - a fast wrong kernel cannot be quoted by the chapter.
@@ -74,7 +74,9 @@ def main():
                          f"/usr/local/cuda/bin/nvcc -O3 -arch={args.arch} -o ladder ladder.cu ; ./ladder")
     doc["note"] = ("Each rung prints its own tolerance and maximum absolute deviation from a host reference; "
                    "`passes` is that comparison, not an assertion about the kernel's intent. Rungs 4 and 5 use "
-                   "the same packed q4_0 bytes, so their difference is the shape, not the data.")
+                   "the same packed q4_0 bytes, so their difference is the shape, not the data; the int8 MMA "
+                   "rung uses the same bytes and shape with q8_0 activations, so its difference from rung 5 is "
+                   "the instruction and the activation format.")
     # Every rung states which of the three things it is (see scripts/gate-assertions.py): a bounded comparison
     # ran, an exact comparison ran, or nothing was compared. The two 2048-cubed rungs are timed, not checked - a
     # host reference at that size would need 8.6 GFLOP - so they carry no verdict at all rather than a vacuous

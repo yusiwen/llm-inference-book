@@ -689,11 +689,13 @@ INSTRUMENTS = {
                  "per-replay microseconds",
                  ),
     "ladder": ("scripts/ladder/ladder.cu",
-               "compiles six kernels - elementwise, gather, naive f16 GEMM, tiled f16 GEMM, q4_0 GEMV at M=1 and "
-               "the same q4_0 weights at M=16 - and checks each against a host reference from the same bytes "
+               "compiles seven kernels - elementwise, gather, naive f16 GEMM, tiled f16 GEMM, q4_0 GEMV at M=1, "
+               "the same q4_0 weights at M=16, and the same weights and shape through the int8 tensor-core MMA "
+               "with q8_0 activations - and checks each against a host reference from the same bytes "
                "before timing it",
                "per-kernel milliseconds, GFLOP/s, the maximum absolute deviation from the reference and the "
-               "tolerance it is compared against, plus the tile arithmetic and the per-token cost at both shapes",
+               "tolerance it is compared against, plus the tile arithmetic, the per-token cost at both shapes "
+               "and the scalar-loop versus int8-MMA comparison at M=16",
                ),
     "cuda-seam": ("scripts/seam/seam.cu",
                   "asks the device for a terabyte, then runs one two-second kernel twice - once behind "
@@ -1889,7 +1891,8 @@ def render_ladder_kernels(f):
     shapes = {"eltwise_relu": "32 Mi floats", "gather_embed": "32 rows x 1024",
               "gemm_naive": "512 x 512 x 512", "gemm_tiled": "512 x 512 x 512",
               "gemm_naive_2048": "2,048 x 2,048 x 2,048", "gemm_tiled_2048": "2,048 x 2,048 x 2,048",
-              "gemv_q4_decode": "4096 x 4096, M=1", "gemm_q4_prefill16": "4096 x 4096, M=16"}
+              "gemv_q4_decode": "4096 x 4096, M=1", "gemm_q4_prefill16": "4096 x 4096, M=16",
+              "gemm_q4_q8_mma_prefill16": "4096 x 4096, M=16 (int8 mma)"}
     out = ["| Rung | Shape | Time | GFLOP/s | Max abs diff | Tolerance | Passes |", "|---|---|---|---|---|---|---|"]
     for k in f["kernels"]:
         checked = k.get("tolerance") is not None
@@ -1925,7 +1928,7 @@ def render_ladder_tiling(f):
                    f"{big_n['gflops']:,.0f} -> {big_t['gflops']:,.0f} | "
                    f"**{round(big_n['ms'] / big_t['ms'], 2)}x** |")
     out.append("")
-    out.append(f"Both rows land near **1.35x**, against a ceiling of {t['predicted_speedup_upper_bound']}x, and the "
+    out.append(f"Both rows land near **1.36x**, against a ceiling of {t['predicted_speedup_upper_bound']}x, and the "
                f"honest reading is that this instrument does not isolate what tiling is worth. Reason: all four "
                f"kernels give each thread exactly one output element, so the arithmetic intensity is 1 - one "
                f"multiply-accumulate per pair of loads - and at that intensity the shared-memory tile saves the "
@@ -1933,6 +1936,37 @@ def render_ladder_tiling(f):
                f"production GEMM (the engine's `mmq_nt_kernel`, and `gemm_wmma` before it) gives each thread a "
                f"whole sub-tile of outputs held in registers, which is what turns a 16 x 16 shared tile into a "
                f"reuse factor in the hundreds.")
+    return out
+
+
+def render_ladder_mma(f):
+    """Chapter 24, Lesson 5: the same M=16 prefill shape, scalar loop against int8 tensor-core MMA."""
+    k = {x["name"]: x for x in f["kernels"]}
+    scalar = k.get("gemm_q4_prefill16")
+    mma = k.get("gemm_q4_q8_mma_prefill16")
+    out = ["| Prefill at 4096 x 4096, M = 16 | Time | GFLOP/s | Max abs diff | Tolerance | Passes |",
+           "|---|---|---|---|---|---|"]
+    for label, row in (("scalar unpack-and-dot (rung 5)", scalar),
+                       ("int8 MMA `m16n8k32` + f32 rescale", mma)):
+        if not row:
+            continue
+        out.append(f"| {label} | {row['ms'] * 1000:,.0f} us | {row['gflops']:,.1f} | "
+                   f"{row['max_abs_diff']:.1e} | {row['tolerance']:.0e} | "
+                   f"{'yes' if row['passes'] else '**NO**'} |")
+    out.append("")
+    if scalar and mma:
+        out.append(f"The two rows read the same q4_0 weight bytes at the same shape; the second quantises the "
+                   f"activations to q8_0 blocks and sends the product through `mma.m16n8k32`, then rescales the "
+                   f"int32 accumulator in f32 per 32-k block. The MMA row is **{scalar['ms'] / mma['ms']:.1f}x "
+                   f"faster** than this chapter's scalar loop - not a comparison with the engine's kernel, "
+                   f"which tiles and stages this shape further.")
+        zero = scalar["max_abs_diff"] == 0 and mma["max_abs_diff"] == 0
+        if zero:
+            out.append("")
+            out.append(f"Both deviations are zero against a host reference built from the same bytes: the int32 "
+                       f"sum inside a block is exact, and the f32 block rescale reproduces the host's order, "
+                       f"which is why the comparison class beside it is a named tolerance rather than a byte "
+                       f"claim.")
     return out
 
 
@@ -2487,6 +2521,7 @@ BLOCKS = {
     "attn-decode": render_attn_decode,
     "attn-graph": render_attn_graph,
     "ladder-kernels": render_ladder_kernels,
+    "ladder-mma": render_ladder_mma,
     "ladder-tiling": render_ladder_tiling,
     "ladder-shapes": render_ladder_shapes,
     "seam-failures": render_seam_failures,

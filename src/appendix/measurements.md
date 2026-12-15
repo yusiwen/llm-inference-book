@@ -12,7 +12,7 @@ Read 2026-11-12 at commit of this repository that first contains this page.
 | Chapters | 29 | `ls -d src/[0-9][0-9]-*/ \| wc -l` |
 | Lessons (checklist items under `## Lessons`) | 151 | counted per page by `scripts/probe.py` |
 | Pages under `src/` | 47 | `find src -name '*.md' \| wc -l` |
-| Prose bytes under `src/` | 1051385 | `find src -name '*.md' \| xargs wc -c \| tail -1` |
+| Prose bytes under `src/` | 1053306 | `find src -name '*.md' \| xargs wc -c \| tail -1` |
 | Status | 26 written / 0 draft / 3 stub | `rg -o --no-filename 'Status\*\*: \S+' src/[0-9][0-9]-*/index.md \| sort \| uniq -c` |
 | Sources in the reference index | 31 | `python3 scripts/references.py` (prints the count) |
 | minfer citations tracked | 136 | `python3 scripts/minfer-drift.py --check-inventory reference/baseline-citations.json` |

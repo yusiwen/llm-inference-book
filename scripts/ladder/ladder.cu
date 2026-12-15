@@ -1,15 +1,17 @@
-// The matmul ladder of Chapter 24, as five kernels that can be measured and checked against a CPU oracle.
+// The matmul ladder of Chapter 24, as six kernels that can be measured and checked against a CPU oracle.
 //
 //   rung 1  eltwise   ReLU over a flat array                     - the memory hierarchy with no arithmetic to hide it
 //   rung 2  gather    copy n_rows rows of an embedding table     - what a token lookup actually costs
 //   rung 3  gemm      f16 C = A x B, naive then shared-tiled     - reuse, and the tile arithmetic that predicts it
 //   rung 4  gemv      q4_0 weights, one row per thread           - decode: M = 1, bandwidth-bound, weights never float
 //   rung 5  gemm_q4   q4_0 weights, M = 16 rows of activations   - prefill: the same weights, sixteen outputs per load
+//   rung 6  gemm_mma  the same q4_0 weights x q8_0 activations,  - prefill's real instruction: int8 tensor-core MMA
+//                     M = 16, through mma.m16n8k32 + f32 rescale   (s8 x s8 -> s32 per 32-k block, rescaled in f32)
 //
 // Every rung is checked against a host reference before it is timed, and the check is printed with the timing so a
 // fast wrong kernel cannot be quoted. The tolerance is per-rung and written down: exact for the first two, 2e-3
-// relative for the f16 GEMM (it accumulates in f32 and rounds to f16 once), and 5e-3 for the q4_0 pair (the
-// dequantisation is exact; the summation order is not).
+// relative for the f16 GEMM (it accumulates in f32 and rounds to f16 once), and 5e-3 for the q4_0 pair and the
+// int8 MMA rung (the integer sums are exact; the f32 block rescale is where the rounding is).
 //
 //   nvcc -O3 -arch=sm_121 -o ladder ladder.cu && ./ladder
 
@@ -140,6 +142,67 @@ __global__ void k_gemm_q4(const unsigned char *w, const float *x, float *y, int 
         }
     }
     for (int t = 0; t < mm && t < 16; t++) y[(size_t)t * rows + r] = acc[t];
+}
+
+// ---- rung 6: the same prefill shape through int8 tensor-core MMA (m16n8k32) -------------------
+// The weights are the same q4_0 bytes; the activations are quantised to q8_0-style blocks (one f32 scale per
+// 32 values, int8 payload). Each warp computes one 16-token x 8-row tile: one m16n8k32 s8 x s8 -> s32
+// instruction per 32-k block, then the int32 sum is rescaled in f32 by the activation's and the weight's
+// block scales and accumulated across blocks. This is the arithmetic the engine's MMQ kernel reproduces; the
+// scalar k_gemm_q4 above is the comparison it replaces.
+__device__ __forceinline__ void mma_s8_k32(int *d, const int *a, const int *b) {
+    asm volatile(
+        "mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 "
+        "{%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
+        : "+r"(d[0]), "+r"(d[1]), "+r"(d[2]), "+r"(d[3])
+        : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b[0]), "r"(b[1]));
+}
+
+__global__ void k_gemm_q8_mma(const unsigned char *w, const signed char *xq, const float *dx,
+                              float *y, int rows, int k) {
+    int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+    int gid = lane >> 2;          // 0..7: A rows / B columns in the fragment layout
+    int tig = lane & 3;           // 0..3: k groups within a 32-element chunk
+    int jbase = blockIdx.x * 64 + warp * 8;  // this warp's 8 weight rows
+    int kblocks = k >> 5;
+    int jB = jbase + gid;         // the B fragment column this lane loads
+    int j0 = jbase + tig * 2;     // the two C columns this lane holds
+    int j1 = j0 + 1;
+    float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int s = 0; s < kblocks; s++) {
+        const int koff = s * 32 + tig * 4;
+        int a[4];
+        a[0] = *(const int *)(xq + (size_t)gid * k + koff);
+        a[1] = *(const int *)(xq + (size_t)(gid + 8) * k + koff);
+        a[2] = *(const int *)(xq + (size_t)gid * k + koff + 16);
+        a[3] = *(const int *)(xq + (size_t)(gid + 8) * k + koff + 16);
+        const unsigned char *blkB = w + ((size_t)jB * kblocks + s) * 18;
+        int b[2];
+        for (int h = 0; h < 2; h++) {
+            int word = 0;
+            for (int q = 0; q < 4; q++) {
+                int idx = 16 * h + tig * 4 + q;
+                int byte = blkB[2 + idx / 2];
+                int nib = (idx & 1) ? (byte >> 4) : (byte & 0x0F);
+                word |= (int)(unsigned char)(nib - 8) << (8 * q);
+            }
+            b[h] = word;
+        }
+        int c[4] = {0, 0, 0, 0};
+        mma_s8_k32(c, a, b);
+        float da0 = dx[(size_t)gid * kblocks + s];
+        float da1 = dx[(size_t)(gid + 8) * kblocks + s];
+        float dw0 = __half2float(*(const __half *)(w + ((size_t)j0 * kblocks + s) * 18));
+        float dw1 = __half2float(*(const __half *)(w + ((size_t)j1 * kblocks + s) * 18));
+        sum[0] += da0 * dw0 * (float)c[0];
+        sum[1] += da0 * dw1 * (float)c[1];
+        sum[2] += da1 * dw0 * (float)c[2];
+        sum[3] += da1 * dw1 * (float)c[3];
+    }
+    y[(size_t)gid * rows + j0] = sum[0];
+    y[(size_t)gid * rows + j1] = sum[1];
+    y[(size_t)(gid + 8) * rows + j0] = sum[2];
+    y[(size_t)(gid + 8) * rows + j1] = sum[3];
 }
 
 // ---- host side -----------------------------------------------------------------------------
@@ -353,6 +416,64 @@ int main() {
     report("gemv_q4_decode", ms4, (double)wbytes + qrows * 4.0, 2.0 * qrows * qk / 1e9 * 1e9, qe4, 5e-3f);
     report("gemm_q4_prefill16", ms5, (double)wbytes + 16.0 * qrows * 4.0, 2.0 * 16.0 * qrows * qk / 1e9 * 1e9,
            qe5, 5e-3f);
+
+    // ---- rung 6: the same weights and shape through int8 tensor-core MMA (m16n8k32)
+    // Quantise the activations to q8_0-style blocks (one f32 scale per 32, int8 payload), then run the MMA
+    // kernel against its own host reference computed from the same q4_0 bytes and the same int8 activations.
+    signed char *hxq = (signed char *)malloc((size_t)16 * qk);
+    float *hdx = (float *)malloc((size_t)16 * kblocks * 4);
+    for (int t = 0; t < 16; t++)
+        for (int s = 0; s < kblocks; s++) {
+            float mx = 0.0f;
+            for (int j = 0; j < 32; j++) {
+                float v = fabsf(hx[t * qk + s * 32 + j]);
+                if (v > mx) mx = v;
+            }
+            float d = mx / 127.0f;
+            if (d == 0.0f) d = 1.0f;
+            hdx[t * kblocks + s] = d;
+            for (int j = 0; j < 32; j++) {
+                float q = rintf(hx[t * qk + s * 32 + j] / d);
+                if (q > 127.0f) q = 127.0f;
+                if (q < -127.0f) q = -127.0f;
+                hxq[t * qk + s * 32 + j] = (signed char)q;
+            }
+        }
+    signed char *qx8;
+    float *dx8, *qy8;
+    CHECK(cudaMalloc(&qx8, (size_t)16 * qk));
+    CHECK(cudaMalloc(&dx8, (size_t)16 * kblocks * 4));
+    CHECK(cudaMalloc(&qy8, (size_t)16 * qrows * 4));
+    CHECK(cudaMemcpy(qx8, hxq, (size_t)16 * qk, cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(dx8, hdx, (size_t)16 * kblocks * 4, cudaMemcpyHostToDevice));
+    int g6 = (qrows + 63) / 64;
+    t0 = now_ms();
+    for (int r = 0; r < reps; r++) k_gemm_q8_mma<<<g6, 256>>>(qw, qx8, dx8, qy8, qrows, qk);
+    CHECK(cudaDeviceSynchronize());
+    double ms6 = (now_ms() - t0) / reps;
+    float *q8out = (float *)malloc((size_t)16 * qrows * 4);
+    CHECK(cudaMemcpy(q8out, qy8, (size_t)16 * qrows * 4, cudaMemcpyDeviceToHost));
+    float *q8ref = (float *)malloc((size_t)16 * qrows * 4);
+    for (int t = 0; t < 16; t++)
+        for (int r = 0; r < qrows; r++) {
+            float acc = 0.0f;
+            for (int s = 0; s < kblocks; s++) {
+                const unsigned char *blk = hqw + ((size_t)r * kblocks + s) * 18;
+                __half dh = *(__half *)blk;
+                int isum = 0;
+                for (int j = 0; j < 32; j++) {
+                    int byte = blk[2 + j / 2];
+                    int nib = (j & 1) ? (byte >> 4) : (byte & 0x0F);
+                    isum += (nib - 8) * (int)hxq[t * qk + s * 32 + j];
+                }
+                acc += hdx[t * kblocks + s] * __half2float(dh) * (float)isum;
+            }
+            q8ref[t * qrows + r] = acc;
+        }
+    float qe6 = max_abs_diff(q8out, q8ref, 16 * qrows);
+    report("gemm_q4_q8_mma_prefill16", ms6,
+           (double)wbytes + 16.0 * qk + 16.0 * kblocks * 4.0 + 16.0 * qrows * 4.0,
+           2.0 * 16.0 * qrows * qk, qe6, 5e-3f);
 
     printf("  {\"name\": \"end\", \"ms\": 0, \"bytes\": 0, \"gflops\": 0, \"max_abs_diff\": 0, \"tolerance\": 0, "
            "\"passes\": true}\n  ]\n}\n");
