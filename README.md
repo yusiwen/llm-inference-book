@@ -22,7 +22,7 @@ the file format, the arithmetic, the declarative graph, the devices, and the mea
 it. Every chapter ends with something to build in the reader's own tree, not with a summary to read.
 
 The reference implementation read beside it is **[`minfer`](https://github.com/yusiwen/minfer)**. It
-is a personal hobby project, not a product: it started in 2021 as a way to learn how inference really
+is a personal hobby project, not a product: it started in 2023 as a way to learn how inference really
 works, and has been rewritten along several different lines since - different graph designs, different
 backends, different opinions about where the boundary between the engine and a device belongs. What
 survives in the code is the part that was measured, and that habit is what this book teaches. This
