@@ -17,9 +17,11 @@ patterns become matchable: a multiply fed by a sigmoid-multiply is the gated act
 transformer uses, and if you can see that shape in a data structure you can rewrite it into one node that
 reads two buffers and writes one.
 
-The rewrite is where this chapter stops agreeing with the textbook. Fusing three nodes into one removes
-40% of the bytes at this model's FFN width - and on the machine this book measures, it makes the kernel
-**1.07x faster**, not 1.67x, because the kernel was never waiting on memory. The same rewrite on an
+The rewrite is where this chapter stops agreeing with the textbook. Turning `Mul(Silu(x), y)` - two
+computing nodes - into one executed `swiglu` node (the original `Silu` stays in the graph as an unexecuted
+orphan, so the node count does not change and five memory passes become three) removes 40% of the bytes at
+this model's FFN width - and on the machine this book measures, it makes the kernel **1.07x faster**, not
+1.67x, because the kernel was never waiting on memory. The same rewrite on an
 activation without a transcendental in it is 1.64x faster. Both numbers are in this chapter, measured the
 same way, and the difference between them is the whole of lesson 5.
 
@@ -37,7 +39,7 @@ same way, and the difference between them is the whole of lesson 5.
 - [ ] 1. Ops and payloads: what a node must carry to be executable twice
 - [ ] 2. Node metadata: what the backend must answer before a node may run
 - [ ] 3. Pattern matching on a graph, and the guarded rewrite
-- [ ] 4. The gated activation: three nodes become one, and the orphan that stays behind
+- [ ] 4. The gated activation: two computing nodes become one, and the orphan that stays behind
 - [ ] 5. When fusion loses: the measurement that decides it, and the three rewrites this engine refused
 
 ### Lesson 1 · Ops and payloads: what a node must carry to be executable twice
@@ -310,7 +312,7 @@ visible or invisible depending on visit order if you mutate in place - so the pa
 the `Silu` - and then stops, because deleting a node from the vector would renumber every id after it, and
 the ids are the edges. The consequences are lesson 4.
 
-### Lesson 4 · The gated activation: three nodes become one, and the orphan that stays behind
+### Lesson 4 · The gated activation: two computing nodes become one, and the orphan that stays behind
 
 So the rewrite happened. Whether it happened is not a matter of reading the pass; it is a matter of reading
 the graph the engine actually executed, which its per-node trace hands over:
@@ -360,8 +362,8 @@ The byte count is the reason to do this at all, and it is arithmetic rather than
 <!-- facts: fusion.fs-bill -->
 | Quantity | Bytes |
 |---|---|
-| Three nodes, one row | 97,280 |
-| One node, one row | 58,368 |
+| Unfused (5 passes), one row | 97,280 |
+| Fused (3 passes), one row | 58,368 |
 | Saved per row | 38,912 (40%) |
 | Saved per token, 24 layers | 933,888 |
 | This machine, one core, streaming copy | 121.8 GB/s |
@@ -374,13 +376,14 @@ number is smaller than the 1.67x the bill implies.
 
 ### Lesson 5 · When fusion loses: the measurement that decides it
 
-The fusion's claim is that three nodes became one pass. The bill says 40% fewer bytes. What it is *worth*
+The fusion's claim is that two computing nodes became one executed node (and five memory passes became three).
+The bill says 40% fewer bytes. What it is *worth*
 depends on what the kernel was waiting for, so the instrument measures the same rewrite twice: once on `silu`,
 which needs an exponential per element, and once on `relu`, which needs a compare. Both are activations with
-the same signature and the same three-node-to-one-node shape.
+the same signature and the same unfused-to-fused shape.
 
 <!-- facts: fusion.fs-kernel -->
-| Activation | Rows | Three nodes | One node | Speedup | Output identical |
+| Activation | Rows | Unfused (5 passes) | Fused (3 passes) | Speedup | Output identical |
 |---|---|---|---|---|---|
 | `silu` | 1 | 9 us (10.8 GB/s) | 8 us (7.3 GB/s) | 1.12x | yes |
 | `silu` | 34 | 267 us (12.4 GB/s) | 249 us (8.0 GB/s) | 1.07x | yes |
@@ -409,7 +412,8 @@ instrument had to be written twice.
 
 Two things the measurement changed about what this chapter says. The first is the title of the table in the
 stub this page replaced: it promised a 3-to-1 node reduction with a bandwidth saving, and the engine delivers
-a 3-node-to-3-node rewrite with a 5-pass-to-3-pass saving and a downstream skip. The second is smaller and
+a 2-computing-node-to-1-executed-node rewrite (the `Silu` stays as an unexecuted orphan, so the node count is
+unchanged) with a 5-pass-to-3-pass saving and a downstream skip. The second is smaller and
 more embarrassing: the first version of `scripts/fuse.c` selected its activation through a function pointer,
 which is a call per element, and reported both forms twice as slow. The numbers above are from the version
 that generates both kernels by macro. An instrument that measures its own dispatch is the exact failure this
@@ -426,7 +430,7 @@ applied:
 | `FusedQKV`, `QkvBiasRopeStore`, `FusedFFN`, `FusedQkvNorm` | not fusion-pass targets | they are build-time fused nodes in the builder, and the Metal ones refuse `n_tokens != 1` |
 
 That last row is a cost worth naming: a fused node is not free, it is a *sharper* node. The Metal fused
-builders refuse any batch except one, which is why the engine's own tests include four refusals next to the two
+builders refuse any batch except one, which is why the engine's own tests include three refusals next to the two
 fusion tests - a rewrite that widens the set of shapes a graph can express is a rewrite that narrows what a
 kernel accepts. Here is one of those refusals, in the Metal backend's own execute path:
 
@@ -525,5 +529,5 @@ it.
 - [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is the comparable/serializable payload, the guarded rewrite's two-phase commit, and the engine/f64 witness checks; measurement is the same fusion timed as median of nine runs at several row counts, with byte equality before timing. The chapter's 1.07x where arithmetic promised 1.67x is the case for measuring fusion before claiming it.
 
 <!-- facts: fusion.provenance -->
-*`scripts/fuse.py`; runs the engine's CLI with its per-node trace on (the fused graph it actually executed), reads the op vocabulary out of the pinned source, runs the engine's own fusion tests, and compiles and runs scripts/fuse.c, which measures the same 3-to-1 rewrite on two activations at four row counts; scripts/fuse-check.py recomputes the C's sampled outputs in f64; on **Darwin 27.2.0, arm64**; node counts and the set of executed node ids from one trace; timings are the median of nine runs of the same kernel; output equality is compared byte for byte, and the numpy witness agrees within float32 rounding. Command: see [the provenance index](../appendix/provenance.md#fusion). Raw numbers: `facts/fusion.json`.*
+*`scripts/fuse.py`; runs the engine's CLI with its per-node trace on (the fused graph it actually executed), reads the op vocabulary out of the pinned source, runs the engine's own fusion tests, and compiles and runs scripts/fuse.c, which measures the same 2-computing-node-to-1-executed-node rewrite (5 to 3 memory passes) on two activations at four row counts; scripts/fuse-check.py recomputes the C's sampled outputs in f64; on **Darwin 27.2.0, arm64**; node counts and the set of executed node ids from one trace; timings are the median of nine runs of the same kernel; output equality is compared byte for byte, and the numpy witness agrees within float32 rounding. Command: see [the provenance index](../appendix/provenance.md#fusion). Raw numbers: `facts/fusion.json`.*
 <!-- /facts -->

@@ -17,9 +17,10 @@ are where the loop's bookkeeping becomes visible.
 The measured loop on this engine and a 0.5B model:
 
 - a **prompt token costs 3.98 ms** in prefill, where 34 tokens go through one graph;
-- a **generated token costs 10.49 ms** in steady decode, and **99.2 per cent of that is the forward pass** - the
-  sampler is 0.09 ms, which is why optimising it is optimising noise;
-- a **graph build costs 0.9 ms and 0.4 ms**, once for the prompt shape and once for the decode shape, and every
+- a **generated token costs 10.49 ms** in steady decode (untimed median); the timed split run is **10.45 ms**,
+  of which **99.2 per cent is the forward pass** - the sampler is **0.08 ms**, which is why optimising it is
+  optimising noise;
+- a **graph build costs 0.5 ms and 0.4 ms**, once for the prompt shape and once for the decode shape, and every
   run builds exactly two of them whether it generates one token or twenty-four;
 - the **second turn of a conversation prefills 14 tokens**, not the history it inherits, off a 101,058,161-byte
   session file whose header is the 36 bytes Chapter 18 predicted.
@@ -91,14 +92,15 @@ What that costs and what it does not:
 | Phase | Per token | What it is |
 |---|---|---|
 | Prefill, 34 tokens in one graph | **3.98 ms** | one forward over the whole prompt |
-| Decode, steady | **10.49 ms** | one forward over one token, re-reading the weights |
-| of which: the forward pass | 10.35 ms (99.2%) | the model's arithmetic and memory traffic |
-| of which: the sampler | 0.08 ms (0.8%) | top-k, top-p, the penalties, one token |
+| Decode, steady (untimed median) | **10.49 ms** | one forward over one token, re-reading the weights |
+| Decode, timed split | **10.45 ms** | the same decode run with `MINFER_TIMING=1` |
+| of which: the forward pass (timed run) | 10.35 ms (99.2%) | the model's arithmetic and memory traffic |
+| of which: the sampler (timed run) | 0.08 ms (0.8%) | top-k, top-p, the penalties, one token |
 | Graph build, once per shape | 0.5 / 0.4 ms | build + backend assign + alloc, for the prompt shape then the decode shape |
 
 Three runs, because one is not a distribution: the prefill-only runs moved between 214 and 284 tok/s, the decode runs between 93 and 106. The per-run rows in the table further down are whole runs, so their prefill column carries the first graph build as well and spreads wider. Every figure in this chapter is the median of its own three runs.
 
-Two numbers to keep. The build is **3.8% of one decode step** even though it happens once, so it cannot be what makes a decode step slow - a graph that never got reused would cost 24 builds for 24 tokens, which is 9.6 ms of 252 ms. And the sampler is **0.8%**: a decode step on this engine is the forward pass, and optimising the sampler is optimising noise.
+Two numbers to keep. The build is **3.8% of one decode step** even though it happens once, so it cannot be what makes a decode step slow - a graph that never got reused would cost 24 builds for 24 tokens, which is 9.6 ms of 251 ms. And the sampler is **0.8%**: a decode step on this engine is the forward pass, and optimising the sampler is optimising noise.
 <!-- /facts -->
 
 The per-run rows carry the spread, and the block above states it in the artifact's own numbers - which is why
@@ -207,10 +209,10 @@ The measured behaviour of two turns through one session file:
 | 1: "My name is Ada." | **34 tokens** | 8 | Hello Ada! It's nice to meet |
 | 2: "What is my name?" | **14 tokens** | 5 | Your name is Ada. |
 
-The second turn prefilled **14 tokens**, not the 56 of history it inherited: the prefix is append-only and the KV was resumed from the file. The cache that makes that possible is `101,058,161 B` on disk, whose header reads `MINFERKV` version 2, flags 0 (f32), backend tag 0, 24 layers, `n_ctx` 4096, `n_embd` 128, `row_elems` 128 - the same 36 bytes Chapter 18's byte map predicted.
+The second turn prefilled **14 tokens**, not the 56 tokens the template re-renders (42 inherited + 14 new): the prefix is append-only and the KV was resumed from the file. The cache that makes that possible is `101,058,161 B` on disk, whose header reads `MINFERKV` version 2, flags 0 (f32), backend tag 0, 24 layers, `n_ctx` 4096, `n_embd` 128, `row_elems` 128 - the same 36 bytes Chapter 18's byte map predicted.
 <!-- /facts -->
 
-14 tokens, not 46. The first turn's prompt and its reply are already in the cache; the second turn renders the
+14 tokens, not the 56-token template history (42 inherited + 14 new). The first turn's prompt and its reply are already in the cache; the second turn renders the
 template for the whole history, diffs it against the mirror, and prefills only the new suffix. That is the
 difference between a conversation that costs O(turn) and one that costs O(history) per turn: re-prefilling
 everything is quadratic in the number of turns, and it is the single most common way a hand-written chat loop
@@ -230,7 +232,7 @@ both leave a file behind. One exchange can:
 | KV companion, `s.json.kv` | **101,057,857 B** | 101,058,161 B |
 | Host state blob inside the KV | 625 B | 929 B |
 
-One exchange already writes both files, so the save happens on **exit**, not on the second turn - and the second exchange adds only 304 bytes, all of them host state: the KV region itself is the same size in both files because it is sized by the context, not by the conversation. That 625-byte blob is also 481 bytes larger than the 144-byte history file beside it, which is what Chapter 18 means by a snapshot: the messages, the token stream, the three positions and three flags.
+One exchange already writes both files, so the save happens on **exit**, not on the second turn - and the second exchange adds only 304 bytes, all of them host state: the KV region itself is the same size in both files because it is sized by the context, not by the conversation. That 625-byte blob is also 481 bytes larger than the 144-byte history file beside it, which is what Chapter 18 means by a snapshot: `version`, the messages, `stream_tokens`, two positions (`current_pos`, `turn_pos`), the `prev_tokens` repeat-penalty window and one flag (`need_insert_eot`).
 <!-- /facts -->
 
 ### Lesson 4 · Cancellation, stop ids and a drain that finishes the token in flight
@@ -439,7 +441,7 @@ That is what makes two engines in one process possible - and it is why the measu
 | prefill (warm) | the same; the weights are resident | the same 3.98 ms within run-to-run noise | nothing in the loop: this is the model |
 | first decode step (build) | build + assign + allocate, once | 0.4-0.5 ms, 3.8 per cent of a step | fewer parameter changes (Chapter 16's assignment is the cost) |
 | steady decode step | the forward pass, 99.2 per cent of it | 10.49 ms: 10.35 forward, 0.08 sampler | nothing in the loop; Chapter 28 is the memory-traffic answer |
-| multi-turn append | the new suffix's forward pass | 14 prompt tokens on turn 2, not 46 | an append-only prefix, which is what this is |
+| multi-turn append | the new suffix's forward pass | 14 prompt tokens on turn 2, of 56 (42 inherited + 14 new) | an append-only prefix, which is what this is |
 
 Every row is either the model or the build, and the loop's own share - the sampler, the bookkeeping, the string
 matching - does not appear in the table because it does not appear in the measurement: 0.8 per cent.
@@ -482,7 +484,7 @@ because a dropped layer does not crash.
 
 ## Backfill
 
-- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The loop is measured end to end: a prompt token costs 3.98 ms of prefill (34 tokens in one graph), a generated token costs 10.49 ms in steady decode, and 99.2 per cent of that is the forward pass - the sampler is 0.09 ms. Graph builds cost 0.9 ms and 0.4 ms once (prompt shape, decode shape); everything else is amortised or noise.
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The loop is measured end to end: a prompt token costs 3.98 ms of prefill (34 tokens in one graph), a generated token costs 10.49 ms in steady decode (untimed median; timed split 10.45 ms), and 99.2 per cent of the timed split is the forward pass - the sampler is 0.08 ms. Graph builds cost 0.5 ms and 0.4 ms once (prompt shape, decode shape); everything else is amortised or noise.
 - [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Weights are streamed by the forward the loop calls; the loop adds no weight format of its own. The graph cache and the KV session file carry cache/session bytes (Chapters 18 and 20), while the weight bytes are Part 2's blocks consumed by dispatch; sampler tensors are one small f32 row per step.
 - [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - The loop is the caller of the graph and cache, so the backend boundary is already fixed in each node's `backend` field (Chapter 16); the loop's own boundaries are the engine API tiers and the stop/overflow paths. Device backends from Chapter 21 onwards plug into the same loop, while the loop's contract is that the graph differs only in input data.
 - [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is two builds for two shapes, graph reuse under equal parameters, the cache surviving cancellation (the token in flight finishes) and an explicit overflow policy - the engine detects overflow but the caller decides the policy. Speed is the measured loop table and the 99.2 per cent forward share; Chapter 27's identity gate and Chapter 28's noise protocol are the general form of those two checks.

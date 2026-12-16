@@ -487,7 +487,7 @@ $$
 $$
 </div>
 
-What it tells you: three nodes become one, so two passes per element disappear - the chapter's bill is 40 percent of the row's bytes for the gated activation. What it is *worth* is a different question: the same rewrite is 1.07x on an exponential and 1.65x on a compare, because the first kernel was never waiting on memory. Bytes saved is not time saved.
+What it tells you: two computing nodes (`Mul(Silu(x), y)`) become one executed node (the original `Silu` stays as an unexecuted orphan), so two of the five passes per element disappear - the chapter's bill is 40 percent of the row's bytes for the gated activation. What it is *worth* is a different question: the same rewrite is 1.07x on an exponential and 1.65x on a compare, because the first kernel was never waiting on memory. Bytes saved is not time saved.
 
 Where: [Ch 15](../15-ops-nodes-and-fusion/index.md) · L3 and L5.
 

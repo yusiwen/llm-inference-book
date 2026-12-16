@@ -242,7 +242,7 @@ Nodes by input count - 0 input(s): 30, 1 input(s): 243, 2 input(s): 122, 3 input
 A chain 268 nodes deep, in a graph of 443: the longest path is the layer stack itself, walked end to end. Thirty
 nodes take no input at all, and they are exactly the six leaf inputs plus the 24 KV loads - the loads read a
 persistent region through a meta field rather than an edge, because the cache is not a tensor produced by this
-graph. And one node feeds 72 others: the embedding output, which every block's first norm reads. That single
+graph. And one node feeds 72 others: the `positions` leaf input, which each of the 24 layers reads twice for q/k RoPE and once for attention's positions. (The embedding output feeds only block 0's first norm and its residual add.) That single
 number is the clearest statement of what a graph gives a scheduler - the fan-out is *known*, before execution,
 which is what lets a buffer for it be sized once and kept alive across the whole run.
 

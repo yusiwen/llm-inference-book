@@ -37,7 +37,7 @@ states rather than a comment the reader has to infer.
 - Share a prefix between two sequences and keep the share sound: pin the donor, honour it in compaction, refuse
   the store that would overwrite the lent rows.
 - Compact an arena and prove the contract - addresses change, contents do not - with a checksum before and after.
-- Choose a KV format and say what it buys: bytes read per step, not bytes reserved.
+- Choose a KV format and say what it buys: f16 cuts bytes read per step while reserving the same cells; q8_0 packs cells and cuts both read and reserved bytes.
 - Version a session file so an older engine refuses it instead of misreading it, and say what a refusal is worth.
 
 ## Lessons
@@ -139,7 +139,7 @@ whole window up front, so the region is exactly context times cell width - no la
 | 8,192 tokens | 8,388,608 | 8.0 | 8.0 |
 | 32,768 tokens | 33,554,432 | 32.0 | 32.0 |
 
-One layer, 128 f32 words per cell, f32 region. Every row is exactly its context times the row above it: the allocator asks for the whole window up front, so a doubling of context is a doubling of bytes, and nothing grows lazily at the page level.
+One layer, two f32 regions (K and V), 128 f32 words per cell each. Every row is exactly its context times the row above it: the allocator asks for the whole window up front, so a doubling of context is a doubling of bytes, and nothing grows lazily at the page level.
 <!-- /facts -->
 
 That last column is why a long-context engine is a memory-sizing problem and not a paging one: there is no "it
@@ -539,7 +539,7 @@ the engine left behind.
 
 The difference is the host blob - a 4-byte length and 925 bytes the container does not interpret - which the byte map shows as `4 + n` because its size belongs to the caller, not the container. Everything else matches to the byte, which is what makes the arithmetic in this section a measurement rather than a model of one.
 
-That blob is **not** the history file beside it: one exchange writes 144 bytes of `s.json` and 625 bytes of host state, because `snapshot_to_json` carries the token stream, the three positions and three flags as well as the messages. The `.kv` is a snapshot of the conversation's *machine* state, with a copy of its history in it.
+That blob is **not** the history file beside it: one exchange writes 144 bytes of `s.json` and 625 bytes of host state, because `snapshot_to_json` carries `version`, the messages, `stream_tokens`, two positions (`current_pos`, `turn_pos`), the `prev_tokens` repeat-penalty window and one flag (`need_insert_eot`). The `.kv` is a snapshot of the conversation's *machine* state, with a copy of its history in it.
 <!-- /facts -->
 
 The header's fields are the eight the byte map lists, in the order `create` writes them, and the one line the
@@ -605,10 +605,10 @@ Order the work so each step fails when it is wrong:
 
 ## Backfill
 
-- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The cache is the working set: 96.0 MiB at 4,096 tokens, growing linearly, and every decode step reads it; stored format changes bytes read per step more than it changes reserved bytes. At this model the measured f16-versus-packed gap shows the trade, and the 7B class is KV-bandwidth-bound while the 0.5B is dispatch-latency-bound (Lesson 4).
-- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Stored cache formats are quantization applied to KV: f16, packed 8-bit and f32 change bytes read per decode step and the integer-cache cost; Lesson 4 chooses by bytes read, not reserved size. Weight formats come from Part 2; the cache format is a per-engine gate (ADR-0006), not a property of the weights.
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - The cache is the working set: 96.0 MiB at 4,096 tokens, growing linearly, and every decode step reads it; f16 cuts bytes read per step but leaves the reservation unchanged, while q8_0 cuts both (25.5 MiB reserved at 4k against 96.0 MiB for f32 or f16, and 272 bytes per token per layer against 512 for f16). At this model the measured f16-versus-packed gap shows the trade, and the 7B class is KV-bandwidth-bound while the 0.5B is dispatch-latency-bound (Lesson 4).
+- [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Stored cache formats are quantization applied to KV: f16, packed 8-bit and f32 change bytes read per decode step and the integer-cache cost; Lesson 4 distinguishes f16 (read only) from q8_0 (read and reserved). Weight formats come from Part 2; the cache format is a per-engine gate (ADR-0006), not a property of the weights.
 - [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - The cache's layout, cells/spans and live-share pinning are the contract a device inherits: positions and spans are data, compaction changes addresses but not contents (checksum), and Chapter 25's CUDA attention reads this layout. Chapter 16 assigns the attention ops; Chapter 29 later refuses speculation on a packed KV cache because verify's dispatch band changes.
-- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is the sharing invariant (pin the donor, refuse overwriting lent rows), the before/after checksum across compaction, and the versioned/checksummed session header that refuses an older engine rather than misreading it. Speed/storage is the region-growth table and the format comparison measured in bytes read per step; there is no single 'faster' answer without the model class.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is the sharing invariant (pin the donor, refuse overwriting lent rows), the before/after checksum across compaction, and the versioned/checksummed session header that refuses an older engine rather than misreading it. Speed/storage is the region-growth table and the format comparison measured in bytes read per step and reserved bytes; there is no single 'faster' answer without the model class.
 
 <!-- facts: engine-measure.provenance -->
 *`scripts/engine-measure.py`; runs the engine's own measurement tests (`cargo test --release measure`) and reads the KV geometry and footprint groups out of them, then recomputes every number from `KvFormat::row_elems` and refuses to write the artifact when the two disagree; on **Darwin 27.2.0, arm64**; one run of the engine's own measurement tests; the derived column is recomputed from `KvFormat::row_elems` and must equal the measured one. Command: see [the provenance index](../appendix/provenance.md#engine-measure). Raw numbers: `facts/engine-measure.json`.*

@@ -199,7 +199,7 @@ same (q, k, positions), scored under the two pairings:
 
 Seven per cent on every score in every head in every layer is not a garbled answer. It is a model that produces fluent, slightly-wrong text - the failure class this book keeps warning about, and the reason the reference engine keeps the RoPE table (ADR-0074: the Llama-3 frequency table is *read from the file*, not recomputed) and `rope_inv_freq` in one place, so the CPU reference and the device kernels cannot drift apart.
 
-**Positions as data.** The other half of RoPE is that `pos` is an argument, not a memory layout. That is what makes KV-cache reuse possible (Chapter 11): a cached key does not have to be stored rotated, because a caller that knows its position can rotate on read. It also makes a *re-rope* a legitimate operation - rotating a cached key by a different position when a batch is reordered - and the reference engine's `RopeParams` struct exists precisely so a caller cannot pass the frequency base without also passing the scale and the table.
+**Positions as data.** The other half of RoPE is that `pos` is an argument, not a memory layout. That is what makes KV-cache reuse possible (Chapter 10; the storage subsystem is Chapter 18): a cached key does not have to be stored rotated, because a caller that knows its position can rotate on read. It also makes a *re-rope* a legitimate operation - rotating a cached key by a different position when a batch is reordered - and the reference engine's `RopeParams` struct exists precisely so a caller cannot pass the frequency base without also passing the scale and the table.
 
 The frequency, in the one place the reference and the device kernels share:
 

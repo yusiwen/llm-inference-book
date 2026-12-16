@@ -53,9 +53,9 @@ Every backend in this book is the same four layers, in the same order, and namin
 | **runtime** | `src/metal/runtime.rs`, `src/metal.rs` | the device, the queue, the shader library, the zero-copy weight registry | that a graph exists |
 | **launch** | `src/metal/encode.rs`, `src/metal/policy.rs` | encoders, barriers, submission, and every "which kernel for this shape" decision | who called it, or why |
 | **kernels** | `src/metal/kernels/*.metal` | one function per operation, on buffers and integers | anything about the model |
-| **executor** | `src/graph/metal_backend.rs` | implementing `Backend`: buffer pool, name to (buffer, offset), per-op dispatch | the device's API |
+| **executor** | `src/graph/metal_backend.rs` | implementing `Backend`: buffer pool, name to (buffer, offset), per-op dispatch | the runtime's shader and encoding internals |
 
-The split is not decoration. `src/metal/` is the only place that touches Objective-C or Metal, and `metal_backend.rs` is the only place that knows what a graph node is - which is the same split CUDA uses, one part later, and the reason a chapter on CUDA kernels does not have to re-explain the executor.
+The split is not decoration. `src/metal/` owns the Metal runtime, the shader library and the encoding helpers, and `metal_backend.rs` is the only place that knows what a graph node is - which is the same split CUDA uses, one part later, and the reason a chapter on CUDA kernels does not have to re-explain the executor. The executor is not literally the only file that mentions Objective-C: it imports `MTLBuffer`, `MTLCommandBuffer` and `MTLSharedEvent` for the handles it stores and waits on, but it never encodes a kernel.
 
 The executor's own state is where the seam becomes visible:
 
@@ -78,7 +78,7 @@ pub struct MetalBackend {
 ```
 <!-- /code -->
 
-Two things to notice in nine fields. The pool is a `Vec` of buffers indexed by id, and the free list holds *lengths* - not graph concepts, just a bump-and-reuse allocator that the graph decides how to use. And `state` is `&'static`: the device, the queue and the shader library are process-wide singletons, because a GPU is one resource even when two engines share it. That is the one place where a design decision from Chapter 16 (one registry, many engines) shows up as a lifetime.
+Two things to notice in nine fields. The pool is a `Vec` of buffers indexed by id, and the free list is a `Vec<usize>` of buffer ids into that pool - not lengths. `alloc_buffer` scans the free list for an id whose `pool[id].length()` equals `size * 4` and returns it; `free_buffer` pushes the id back. It is not a graph concept, just a bump-and-reuse allocator that the graph decides how to use. And `state` is `&'static`: the device, the queue and the shader library are process-wide singletons, because a GPU is one resource even when two engines share it. That is the one place where a design decision from Chapter 16 (one registry, many engines) shows up as a lifetime.
 
 **The seam rule.** The executor may ask the runtime for a buffer, a kernel or a completion; it may not ask it anything about the graph, and the runtime may not ask the executor anything at all. Every backend in this book obeys this, and the CUDA one will make you glad of it: the same executor shape, a different runtime, and no chapter needs to re-derive who owns the free list.
 

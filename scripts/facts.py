@@ -705,8 +705,9 @@ INSTRUMENTS = {
                   "poll's elapsed milliseconds and outcome, and the library list",
                   ),
     "cuda-launch": ("scripts/cuda/launch_sheet.cu",
-                    "compiles five kernels with the machine's own `nvcc` and times each one with CUDA events "
-                    "over 20 repetitions, the streaming copy first because every later prediction divides by it",
+                    "compiles six kernels with the machine's own `nvcc` and times each one with CUDA events "
+                    "over 20 launches, reporting the mean (total time divided by 20); the streaming copy is "
+                    "first because every later prediction divides by it",
                     "per-kernel milliseconds, the byte count it moved, and the implied GB/s; the prediction is "
                     "computed from the first row, so the table is self-referential by construction",
                     ),
@@ -766,8 +767,9 @@ INSTRUMENTS = {
     "fusion": ("scripts/fuse.py",
                "runs the engine's CLI with its per-node trace on (the fused graph it actually executed), reads "
                "the op vocabulary out of the pinned source, runs the engine's own fusion tests, and compiles "
-               "and runs scripts/fuse.c, which measures the same 3-to-1 rewrite on two activations at four "
-               "row counts; scripts/fuse-check.py recomputes the C's sampled outputs in f64",
+               "and runs scripts/fuse.c, which measures the same 2-computing-node-to-1-executed-node rewrite "
+               "(5 to 3 memory passes) on two activations at four row counts; scripts/fuse-check.py recomputes "
+               "the C's sampled outputs in f64",
                "node counts and the set of executed node ids from one trace; timings are the median of nine "
                "runs of the same kernel; output equality is compared byte for byte, and the numpy witness "
                "agrees within float32 rounding",
@@ -1423,8 +1425,8 @@ def render_fs_structure(f):
 
 
 def render_fs_kernel(f):
-    """Chapter 15: the same 3-to-1 rewrite, measured on two activations at four row counts."""
-    out = ["| Activation | Rows | Three nodes | One node | Speedup | Output identical |",
+    """Chapter 15: the same two-node-to-one-executed rewrite, measured on two activations at four row counts."""
+    out = ["| Activation | Rows | Unfused (5 passes) | Fused (3 passes) | Speedup | Output identical |",
            "|---|---|---|---|---|---|"]
     for act in f["kernel"]["acts"]:
         for r in act["rows"]:
@@ -1443,8 +1445,8 @@ def render_fs_bill(f):
     b = f["kernel"]["bill"]
     bw = f["kernel"]["bandwidth"]["1"]
     out = ["| Quantity | Bytes |", "|---|---|"]
-    out.append(f"| Three nodes, one row | {b['per_row_bytes_three']:,} |")
-    out.append(f"| One node, one row | {b['per_row_bytes_one']:,} |")
+    out.append(f"| Unfused (5 passes), one row | {b['per_row_bytes_three']:,} |")
+    out.append(f"| Fused (3 passes), one row | {b['per_row_bytes_one']:,} |")
     out.append(f"| Saved per row | {b['saved_per_row']:,} ({b['saved_fraction']:.0%}) |")
     out.append(f"| Saved per token, 24 layers | {b['per_token_saved']:,} |")
     out.append(f"| This machine, one core, streaming copy | {bw['copy']:.1f} GB/s |")
@@ -1600,8 +1602,8 @@ def render_kv_growth(f):
         out.append(f"| {r['n_ctx']:,} tokens | {r['region_bytes']:,} | {r['mib']:.1f} | "
                    f"{r['region_bytes'] / base:.1f} |")
     out.append("")
-    out.append(f"One layer, {g['n_embd']} f32 words per cell, {g['format']} region. Every row is exactly its "
-               f"context times the row above it: the allocator asks for the whole window up front, so a "
+    out.append(f"One layer, two {g['format']} regions (K and V), {g['n_embd']} f32 words per cell each. "
+               f"Every row is exactly its context times the row above it: the allocator asks for the whole window up front, so a "
                f"doubling of context is a doubling of bytes, and nothing grows lazily at the page level.")
     return out
 
@@ -1872,9 +1874,10 @@ def render_gemv_scale(f):
                    f"{r['per_warp_of_stream']:.1f}% | **{r['ratio_row_over_warp']:.2f}x** slower |")
     out.append("")
     fnd = f["finding"]
+    worst = max(r["max_rel_diff"] for r in rs)
     out.append(f"The identical arithmetic, written two ways, differs by **{fnd['row_over_warp_min']:.2f}x to "
-               f"{fnd['row_over_warp_max']:.2f}x** - and the two agree numerically (relative deviation in the "
-               f"1e-5 range), so the difference is the access pattern and nothing else. That is the "
+               f"{fnd['row_over_warp_max']:.2f}x** - and the two agree numerically (relative deviation at most "
+               f"{worst:.2e}), so the difference is the access pattern and nothing else. That is the "
                f"counterfactual the launch sheet was missing: one kernel can show that a shape is slow, only a "
                f"second implementation can show *why*.")
     out.append("")
@@ -2060,8 +2063,9 @@ def render_cuda_device(f):
             f"| Multiprocessors | {f['sm_count']} |",
             f"| Peak SM clock, reported | {f['max_sm_mhz']:,} MHz |",
             f"| Streaming read/write bandwidth, measured here | **{f['stream_gb_s']:.0f} GB/s** |",
-            f"| Blocks x threads, every kernel | {f['geometry']['n'] // f['block']:,} x {f['block']} |",
-            f"| Repetitions per kernel | {f['reps']}, medians of the per-repetition event timings |"]
+            f"| Elementwise kernels, blocks x threads | {f['geometry']['n'] // f['block']:,} x {f['block']} |",
+            f"| `gemv_row`, blocks x threads | {(f['geometry']['m'] + f['block'] - 1) // f['block']} x {f['block']} |",
+            f"| Repetitions per kernel | {f['reps']}, means (total event time divided by 20) |"]
 
 
 def render_metal_vs_cpu(f):
@@ -2180,8 +2184,9 @@ def render_loop_session_measured(f):
     if one.get("history_bytes"):
         out.append("")
         out.append(f"That blob is **not** the history file beside it: one exchange writes {one['history_bytes']} bytes "
-                   f"of `s.json` and {one['host_blob']:,} bytes of host state, because `snapshot_to_json` carries the "
-                   f"token stream, the three positions and three flags as well as the messages. The `.kv` is a "
+                   f"of `s.json` and {one['host_blob']:,} bytes of host state, because `snapshot_to_json` carries "
+                   f"`version`, the messages, `stream_tokens`, two positions (`current_pos`, `turn_pos`), the "
+                   f"`prev_tokens` repeat-penalty window and one flag (`need_insert_eot`). The `.kv` is a "
                    f"snapshot of the conversation's *machine* state, with a copy of its history in it.")
     return out
 
@@ -2199,7 +2204,8 @@ def render_loop_single_turn(f):
                f"the KV region itself is the same size in both files because it is sized by the context, not by "
                f"the conversation. That {s1['host_blob']:,}-byte blob is also {s1['host_blob'] - s1['history_bytes']:,} "
                f"bytes larger than the {s1['history_bytes']}-byte history file beside it, which is what Chapter 18 "
-               f"means by a snapshot: the messages, the token stream, the three positions and three flags.")
+               f"means by a snapshot: `version`, the messages, `stream_tokens`, two positions (`current_pos`, "
+               f"`turn_pos`), the `prev_tokens` repeat-penalty window and one flag (`need_insert_eot`).")
     return out
 
 
@@ -2211,12 +2217,14 @@ def render_loop_cost(f):
     out = ["| Phase | Per token | What it is |", "|---|---|---|",
            f"| Prefill, {f['prefill']['median_tokens']} tokens in one graph | "
            f"**{f['prefill_ms_per_token']:.2f} ms** | one forward over the whole prompt |",
-           f"| Decode, steady | **{d['ms_per_token']:.2f} ms** | one forward over one token, re-reading the "
-           f"weights |",
-           f"| of which: the forward pass | {t['forward_ms']:.2f} ms ({t['forward_pct']:.1f}%) | the model's "
-           f"arithmetic and memory traffic |",
-           f"| of which: the sampler | {t['sample_ms']:.2f} ms ({t['sample_pct']:.1f}%) | top-k, top-p, the "
-           f"penalties, one token |",
+           f"| Decode, steady (untimed median) | **{d['ms_per_token']:.2f} ms** | one forward over one token, "
+           f"re-reading the weights |",
+           f"| Decode, timed split | **{t['ms_per_token']:.2f} ms** | the same decode run with "
+           f"`MINFER_TIMING=1` |",
+           f"| of which: the forward pass (timed run) | {t['forward_ms']:.2f} ms ({t['forward_pct']:.1f}%) | "
+           f"the model's arithmetic and memory traffic |",
+           f"| of which: the sampler (timed run) | {t['sample_ms']:.2f} ms ({t['sample_pct']:.1f}%) | top-k, "
+           f"top-p, the penalties, one token |",
            f"| Graph build, once per shape | {build_pre:.1f} / {build_dec:.1f} ms | build + backend assign + "
            f"alloc, for the prompt shape then the decode shape |"]
     out.append("")
@@ -2229,10 +2237,10 @@ def render_loop_cost(f):
                f"prefill column carries the first graph build as well and spreads wider. Every figure in this "
                f"chapter is the median of its own three runs.")
     out.append("")
-    out.append(f"Two numbers to keep. The build is **{build_dec / d['ms_per_token'] * 100:.1f}% of one decode "
+    out.append(f"Two numbers to keep. The build is **{build_dec / t['ms_per_token'] * 100:.1f}% of one decode "
                f"step** even though it happens once, so it cannot be what makes a decode step slow - a graph "
                f"that never got reused would cost 24 builds for 24 tokens, which is "
-               f"{24 * build_dec:.1f} ms of {24 * d['ms_per_token']:.0f} ms. And the sampler is "
+               f"{24 * build_dec:.1f} ms of {24 * t['ms_per_token']:.0f} ms. And the sampler is "
                f"**{t['sample_pct']:.1f}%**: a decode step on this engine is the forward pass, and optimising "
                f"the sampler is optimising noise.")
     return out
@@ -2270,9 +2278,11 @@ def render_loop_turns(f):
         out.append(f"| {i}: \"{t['prompt']}\" | **{t['prefill_tokens']} tokens** | {t['generated_tokens']} "
                    f"| {t['reply']} |")
     out.append("")
-    out.append(f"The second turn prefilled **{m['turns'][1]['prefill_tokens']} tokens**, not the "
-               f"{m['turns'][0]['prefill_tokens'] + m['turns'][0]['generated_tokens'] + m['turns'][1]['prefill_tokens']} "
-               f"of history it inherited: the prefix is append-only and the KV was resumed from the file. The "
+    inherited = m['turns'][0]['prefill_tokens'] + m['turns'][0]['generated_tokens']
+    new = m['turns'][1]['prefill_tokens']
+    out.append(f"The second turn prefilled **{new} tokens**, not the {inherited + new} tokens the template "
+               f"re-renders ({inherited} inherited + {new} new): the prefix is append-only and the KV was "
+               f"resumed from the file. The "
                f"cache that makes that possible is `{m['kv_bytes']:,} B` on disk, whose header reads "
                f"`{h['magic']}` version {h['version']}, flags {h['flags']} (f32), backend tag {h['backend_tag']}, "
                f"{h['n_layer']} layers, `n_ctx` {h['n_ctx']}, `n_embd` {h['n_embd']}, `row_elems` "

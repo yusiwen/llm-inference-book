@@ -32,7 +32,7 @@ Four kernels, two machines, one data set:
 
 Three things in that table are worth more than the headline speedups.
 
-**The vector width was not the biggest lever.** The first version of the ARM kernel measured 48.1 ns per row; the final one measures 25.9. Nothing about the multiply changed between them - the difference was that the f16 *scale* was being decoded by a branchy software routine instead of one hardware conversion instruction. Lesson 3 takes that apart, because it is the most common way a hand-written kernel ends up slower than the scalar code it replaced.
+**The vector width was not the biggest lever.** The first version of the ARM kernel measured 48.1 ns per row in development; the committed instrument's `neon-sdot` measures 25.9 (`neon-acc`, which folds once at the end, measures 22.6). Nothing about the multiply changed between them - the difference was that the f16 *scale* was being decoded by a branchy software routine instead of one hardware conversion instruction. Lesson 3 takes that apart, because it is the most common way a hand-written kernel ends up slower than a good scalar kernel.
 
 **Wider lost.** AVX-512 VNNI is the x86 answer to `SDOT`, two blocks per instruction, and on this CPU it is **4.57x** against AVX2's **6.10x**. Assuming "512 beats 256" would have made this kernel slower. Lesson 4 is about a dispatch table that can only be built from measurements.
 
@@ -179,11 +179,11 @@ acc_f = vfmaq_n_f32(acc_f, vcvtq_f32_s32(acc), d);                  // no horizo
 
 Two measurements turn this into a lesson rather than a claim.
 
-**The kernel that was slower than scalar.** The first version of this kernel measured **48.1 ns per row** - barely better than the scalar path's 91, and *worse* than Chapter 6's best scalar kernel at 41.9. The cause was not the vector code: it was the f16 scale decoder, a branchy software routine called twice per block, for 56 calls per row. Replacing it with the hardware conversion - `(float)(__fp16)bits` on ARM, `_cvtsh_ss` on x86 - took the same kernel to **25.9 ns per row**, a factor of 1.85, without touching a single multiply. On this data the scale decode was costing more than the arithmetic it fed.
+**The kernel that was slower than a good scalar.** The first version of this kernel measured **48.1 ns per row** in development - about 2.0x faster than this harness's scalar 97.8, but still 12 per cent slower than Chapter 6's best scalar kernel at 43.0 (43.0 is the committed `i16` path in `facts/dotbench.json`; 48.1 is a development measurement, and the artifact keeps the final kernels). The cause was not the vector code: it was the f16 scale decoder, a branchy software routine called twice per block, for 56 calls per row. Replacing it with the hardware conversion - `(float)(__fp16)bits` on ARM, `_cvtsh_ss` on x86 - took the same kernel to **25.9 ns per row**, a factor of 1.85, without touching a single multiply. On this data the scale decode was costing more than the arithmetic it fed.
 
 ```text
 the same SDOT kernel, two versions of one helper:
-  fp16 decoded in software      48.1 ns/row
+  fp16 decoded in software      48.1 ns/row     (development measurement)
   fp16 decoded by fcvt          25.9 ns/row     1.85x, from one instruction
 ```
 

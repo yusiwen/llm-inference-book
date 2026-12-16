@@ -8,7 +8,8 @@
  *   2. Do the two forms produce bit-identical output? (They must: same operations, same order.)
  *   3. When does the byte count turn into time? At one token the arrays are 19 kB each and fit in
  *      L1; at a 4096-row prefill they do not. The measurement is the answer, not the arithmetic.
- *   4. Does the answer depend on the activation? The same 3-to-1 rewrite is measured twice, once on
+ *   4. Does the answer depend on the activation? The same 2-node-to-1-executed-node rewrite (5 to 3
+ *      memory passes) is measured twice, once on
  *      silu (a transcendental per element) and once on relu (one compare), because a fusion that
  *      removes traffic cannot help a kernel that is waiting on the ALU.
  *
@@ -45,7 +46,7 @@
 #define ACT_SILU(x) ((x) / (1.0f + expf(-(x))))
 #define ACT_RELU(x) ((x) > 0.0f ? (x) : 0.0f)
 
-/* three nodes, three passes: the activation writes a temporary, the multiply reads it back */
+/* two computing nodes, five memory passes: the activation writes a temporary, the multiply reads it back */
 #define GEN_THREE(TAG, ACT)                                                        \
     static void TAG##_three(const float *gate, const float *up, float *tmp,        \
                             float *out, size_t n) {                                \

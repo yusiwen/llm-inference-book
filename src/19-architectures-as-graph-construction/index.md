@@ -414,7 +414,7 @@ not a family decision.
 
 | Feature | Qwen2 / Qwen2.5 | Qwen3 | Llama 3.x | Where it shows in the graph |
 |---|---|---|---|---|
-| head dimension | `n_embd / n_head` | from metadata (`n_embd_head`) | from metadata | width of q/k/v and of a KV cell; the RoPE dims; the attention scale |
+| head dimension | `n_embd / n_head` | from metadata (`n_embd_head`) | `n_embd / n_head` | width of q/k/v and of a KV cell; the RoPE dims; the attention scale |
 | query/key norm | none | per-head RMSNorm after the projections | none | an `Op::QkNorm` pair, and a family-specific `FusedQkvNorm` decode op (Qwen2's `FusedQKV` cannot carry the norm; unfused remains the fallback) |
 | attention bias | optional, read when present | none | tolerated absent | a bias+rope+store kernel on decode, or three matmuls plus an `add` |
 | tied output embedding | tie when `output.weight` is absent | tie when absent | tie when absent | one matmul against the embedding instead of a second tensor |

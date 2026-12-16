@@ -110,7 +110,7 @@ Then come the 26 metadata entries. Each one is a key, a type tag, and a value:
 // The loop, which is the whole of the metadata section.
 for _ in 0..metadata_count {
     let key = read_string();          // u64 length, then that many UTF-8 bytes
-    let vtype = read_u32();           // one of twelve
+    let vtype = read_u32();           // one of thirteen
     let value = read_value(vtype);    // fixed size, a string, or an array of either
 }
 ```
@@ -119,7 +119,7 @@ Two traps live in those four lines.
 
 **A GGUF string is length-prefixed, not null-terminated.** The u64 comes first, then exactly that many bytes of UTF-8. A parser that assumes C strings will read the length bytes as text; a parser that confuses bytes for characters will mis-slice every non-ASCII token and then, from that point on, read the file at the wrong offset and produce a table of nonsense with no error at all.
 
-**The value types are twelve, and arrays nest one level.** `UINT8` through `FLOAT64`, plus `BOOL`, `STRING`, `ARRAY`. An array carries its own element type and count, then the elements; an array of strings is what the tokenizer needs, and it is the reason 5.9 MB of this file is "metadata". A parser can be complete with a 60-line match - but it must be complete, because one skipped type turns the rest of the file into garbage.
+**The value types are thirteen, and arrays nest one level.** `UINT8` through `FLOAT64`, plus `BOOL`, `STRING`, `ARRAY`. An array carries its own element type and count, then the elements; an array of strings is what the tokenizer needs, and it is the reason 5.9 MB of this file is "metadata". A parser can be complete with a 60-line match - but it must be complete, because one skipped type turns the rest of the file into garbage.
 
 Here is what those 26 entries actually are in this file, abbreviated to the ones with consequences:
 

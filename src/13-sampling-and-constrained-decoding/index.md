@@ -70,7 +70,7 @@ stop" - and in this run the second clause did all the work.
 
 *Figure 13.1 - the funnel on the step measured above (left) and the same top-p count on all 24 steps of the run (right). Top-k kept 40 on every step and never bound; top-p kept between 1 and 21, median 2.5. Bar lengths are log10 of the candidates left, because 151,936 and 40 are not comparable on a linear axis.*
 
-That step is not the first one in the run, and it was not chosen by taste. The pipeline's decisions are only
+That step is the first prefill step (`logits_prefill_00000.f32`) of the chosen flat-prompt run, and the prompt was not chosen by taste. The pipeline's decisions are only
 visible on a step where the model is actually undecided, so five candidate prompts were measured and the flattest
 one won:
 
@@ -520,13 +520,19 @@ over the token's byte string, and why the walk has a closure step budget.
 
 ## The pipeline
 
+The rows below are the subset this chapter's replay implements, in the engine's execution order for those stages.
+The full order in `sample_with_config_grammar` is logit bias -> penalties -> DRY -> [grammar mask] -> (greedy
+shortcut) -> top-k -> typical -> top-p -> min-p -> XTC -> temperature | mirostat -> draw. This chapter's
+instrument omits logit bias, DRY, typical, min-p, XTC and mirostat; the greedy shortcut is the `temp < 1e-6`
+path noted in Lesson 2.
+
 | Stage | Input | Effect on the distribution | Cost per step | Reproducible with a seed? |
 |---|---|---|---|---|
 | penalties | logits, the last 64 ids | shifts the logits of tokens already seen (multiplicative repeat penalty, additive frequency/presence), so they lose rank without being forbidden | one pass over the distinct window tokens | yes - no randomness |
-| top-k | logits | keeps exactly *k* candidates, sets the rest to `-inf`; a count, so it never adapts | O(n) partial select on the vocabulary | yes |
-| top-p | the survivors | keeps the smallest set whose probability reaches *p*; the size follows the distribution | sort over the survivors (<= k entries) | yes |
-| temperature | the survivors | rescales logits before the final softmax; changes the weights, never the ranking | one pass over the survivors | no - it precedes the draw, and the draw consumes the generator |
 | grammar mask | logits, the automaton state | sets every token the grammar forbids to `-inf`; the mask is cached per state | one pass over the vocabulary, amortised by the mask cache | yes - no randomness |
+| top-k | the masked logits | keeps exactly *k* candidates, sets the rest to `-inf`; a count, so it never adapts | O(n) partial select on the vocabulary | yes |
+| top-p | the survivors | keeps the smallest set whose probability reaches *p*; the size follows the distribution | sort over the survivors (<= k entries) | yes |
+| temperature | the survivors | rescales logits before the final softmax; changes the weights, never the ranking | one pass over the survivors | yes - no randomness (the draw consumes the generator) |
 | draw | probabilities | picks one id by cumulative comparison against one uniform draw | one pass over the survivors | no - this *is* the randomness |
 
 ## Project

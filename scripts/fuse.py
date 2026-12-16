@@ -12,7 +12,8 @@ The chapter makes three claims and this script is what makes them measurable rat
      24 `silu` nodes - and the allocator gives them no buffer, so the scheduler skips them. Both halves
      are measured: the node counts from the graph, the executed ids from the trace.
   3. **The rewrite is a bandwidth claim, and bandwidth is not always the limit.** `scripts/fuse.c`
-     measures the same 3-to-1 rewrite on silu and on relu, at four row counts, and the two disagree by
+     measures the same 2-computing-node-to-1-executed-node rewrite (5 to 3 memory passes) on silu and
+     on relu, at four row counts, and the two disagree by
      an order of magnitude in what the fusion is worth - because one of them is waiting on `expf` and
      the other is waiting on memory. `scripts/fuse-check.py` recomputes the C's output in f64.
 

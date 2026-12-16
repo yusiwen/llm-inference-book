@@ -450,7 +450,7 @@ case is the one that will look like a scheduling bug for a week.
 - A capability query per (op, dtype) with a documented table, and a test that keeps the table honest
 - An assignment pass whose result depends on nothing but the graph, the registry and the fence
 - A splitter that reports its splits and its cross-split edges
-- Three refusal messages, each with its own exit code
+- Three refusal messages, each exiting non-zero (all three exit 1 at this baseline)
 
 ## How you know you passed
 

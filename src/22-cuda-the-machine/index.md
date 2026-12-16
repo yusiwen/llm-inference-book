@@ -18,8 +18,9 @@ That is the standard paragraph, and this chapter exists to check it. The machine
 | Multiprocessors | 48 |
 | Peak SM clock, reported | 2,418 MHz |
 | Streaming read/write bandwidth, measured here | **247 GB/s** |
-| Blocks x threads, every kernel | 131,072 x 256 |
-| Repetitions per kernel | 20, medians of the per-repetition event timings |
+| Elementwise kernels, blocks x threads | 131,072 x 256 |
+| `gemv_row`, blocks x threads | 32 x 256 |
+| Repetitions per kernel | 20, means (total event time divided by 20) |
 <!-- /facts -->
 
 Forty-eight multiprocessors, 2,418 MHz, and one number that matters more than both: a streaming copy reads and writes at about a quarter of a terabyte per second, which is the speed limit every kernel in the next four chapters is judged against.
@@ -221,9 +222,9 @@ Its launch sheet, written before the code:
 
 | | `vecadd`, 32 Mi floats |
 |---|---|
-| Bytes moved | 12 per element - two reads, one write |
+| Bytes moved | 12 per element - two reads, one write; 32 Mi floats = 402.7 MB |
 | Blocks x threads | 131,072 x 256, eight warps resident per block |
-| Predicted | 384 MB / 247 GB/s = 1.59 ms |
+| Predicted | 403 MB / 247 GB/s = 1.63 ms |
 | Measured | 1.65 ms, **1.02x the prediction** |
 
 Landing within two per cent is the *normal* outcome for a kernel whose access pattern is regular, and that is worth saying plainly: when your first measurement is far from your prediction, the odds are that you counted the bytes wrong, not that the GPU is mysterious. Check the byte column first; it is the one that catches the mistakes.
@@ -250,10 +251,10 @@ The table the chapter asks you to fill in before every kernel, filled in here fo
 
 | Kernel | Blocks | Threads/block | Warps | Bytes moved | Predicted bound | Measured |
 |---|---|---|---|---|---|---|
-| vector add | 131,072 | 256 | 8 | 384 MB | 1.59 ms (bandwidth) | 1.65 ms |
-| divergent variant | 131,072 | 256 | 8 | 384 MB | 1.59 ms (bandwidth) | 1.63 ms - the branch is free |
-| elementwise gate | 131,072 | 256 | 8 | 256 MB | 1.04 ms (bandwidth) | 1.08 ms |
-| one decode matmul row | 32 | 256 | 8 | 33 MB | 0.14 ms (bandwidth) | 0.21 ms - strided, 59% of stream at this size |
+| vector add | 131,072 | 256 | 8 | 403 MB | 1.63 ms (bandwidth) | 1.65 ms |
+| divergent variant | 131,072 | 256 | 8 | 403 MB | 1.63 ms (bandwidth) | 1.63 ms - the branch is free |
+| elementwise gate | 131,072 | 256 | 8 | 268 MB | 1.09 ms (bandwidth) | 1.08 ms |
+| one decode matmul row | 32 | 256 | 8 | 34 MB | 0.14 ms (bandwidth) | 0.21 ms - strided, 64% of stream at this size |
 
 The last row is the one to keep. It is a decode matmul's access pattern, and it is the only one of the four that misses its own byte count - not because it computes more, but because it asks for its bytes one row at a time.
 
@@ -268,12 +269,12 @@ The last row is the one to keep. It is a decode matmul's access pattern, and it 
 | 4096 x 4096 weights | 140.7 GB/s | 58.9% | **270.6 GB/s** | 113.3% | **1.92x** slower |
 | 8192 x 8192 weights | 109.5 GB/s | 45.8% | **262.6 GB/s** | 109.9% | **2.40x** slower |
 
-The identical arithmetic, written two ways, differs by **1.92x to 16.81x** - and the two agree numerically (relative deviation in the 1e-5 range), so the difference is the access pattern and nothing else. That is the counterfactual the launch sheet was missing: one kernel can show that a shape is slow, only a second implementation can show *why*.
+The identical arithmetic, written two ways, differs by **1.92x to 16.81x** - and the two agree numerically (relative deviation at most 7.34e-05), so the difference is the access pattern and nothing else. That is the counterfactual the launch sheet was missing: one kernel can show that a shape is slow, only a second implementation can show *why*.
 
 Two things this table taught that the single-size measurement could not. The stream share is **not a constant** - it moves from 15.7 per cent to 58.9 per cent across a factor of eight in problem size, so quoting it without the size is quoting a coincidence. And the coalesced kernel reaches **263 per cent of the streaming rate** at the smallest size, which is impossible unless those weights never left cache - so for a matrix that fits in L2, 'fraction of stream' is the wrong denominator entirely. The number that survives every size is the ratio.
 <!-- /facts -->
 
-The arithmetic is identical and the outputs agree to 1e-5, so the difference is the access pattern and nothing else. **That is the evidence the 64 per cent was standing in for**, and reading it changes two things about how the number should be quoted.
+The arithmetic is identical and the outputs agree to at most 7.34e-05 (the worst case, at 8192 x 8192; the other sizes are below 5.2e-06), so the difference is the access pattern and nothing else. **That is the evidence the 64 per cent was standing in for**, and reading it changes two things about how the number should be quoted.
 
 **It is not a constant.** Across a factor of eight in problem size the strided kernel's share of stream moves between 15.7 and 58.9 per cent, so "64 per cent of stream" without the size beside it is a coincidence dressed as a property. What survives every size is the *ratio*: 1.92x to 16.81x slower than the same arithmetic coalesced.
 
@@ -304,7 +305,7 @@ Use the machine you will actually measure on, and record its CUDA version, drive
 - You can explain why the divergent variant of a *bandwidth-bound* kernel is not slower, and name the kind of kernel in which it would be.
 
 <!-- facts: cuda-launch.provenance -->
-*`scripts/cuda/launch_sheet.cu`; compiles five kernels with the machine's own `nvcc` and times each one with CUDA events over 20 repetitions, the streaming copy first because every later prediction divides by it; 20 runs; per-kernel milliseconds, the byte count it moved, and the implied GB/s; the prediction is computed from the first row, so the table is self-referential by construction. Command: see [the provenance index](../appendix/provenance.md#cuda-launch). Raw numbers: `facts/cuda-launch.json`.*
+*`scripts/cuda/launch_sheet.cu`; compiles six kernels with the machine's own `nvcc` and times each one with CUDA events over 20 launches, reporting the mean (total time divided by 20); the streaming copy is first because every later prediction divides by it; 20 runs; per-kernel milliseconds, the byte count it moved, and the implied GB/s; the prediction is computed from the first row, so the table is self-referential by construction. Command: see [the provenance index](../appendix/provenance.md#cuda-launch). Raw numbers: `facts/cuda-launch.json`.*
 <!-- /facts -->
 
 ## Reading

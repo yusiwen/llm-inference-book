@@ -228,10 +228,10 @@ Three branches are worth proving rather than believing, and the fixture table pr
 - **Digits split one at a time** (`\p{N}`, not `\p{N}+`): `1234567890` is ten ids. Compare Llama 3's rule,
   which is the same pattern with `\p{N}{1,3}` - the same string would be four ids there. Two files, two
   id sequences, same text.
-- **The second space of a double space gets its own token**: `hello  world` is `14990, 220, 1879`. The
+- **The first space of a double space gets its own token**: `hello  world` is `14990, 220, 1879`. The
   `\s+(?!\S)` branch matches the first space plus... nothing, because it must not be followed by non-space,
-  so the split falls out as one space per piece for the trailing run. The third id, `1879`, is `" world"`
-  with the leading space included.
+  so the first space splits out alone; the second space stays attached to the word as `" world"`. The second
+  id, `220`, is the single space; the third, `1879`, is `" world"` with the leading space included.
 - **The leading space joins the word** (`[^\r\n\p{L}\p{N}]?\p{L}+`): `" hello"` is one piece rather than a
   space plus `hello`, which is why it is one id (23,811) and not `220` followed by `14,990`.
 
@@ -508,7 +508,7 @@ either matches the reference, and it cannot catch a pre-tokenizer difference at 
 your own implementation share it.
 
 The second reason decoding is not trivial is streaming. Bytes arrive one id at a time, and a single character
-can be split across two ids - this chapter's emoji fixture is exactly that, four bytes in two tokens:
+can be split across two ids - the holdback example below is exactly that, four bytes in two tokens:
 
 <!-- facts: tokenizer.tok-holdback -->
 `\U0001f9cb` encodes to `[123908, 233]` - one character, 2 tokens.

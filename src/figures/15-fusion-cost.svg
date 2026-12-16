@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 424" width="100%" style="max-width:100%;height:auto"
-  role="img" aria-label="Achieved bandwidth of the same three-to-one rewrite, measured. Both silu forms reach only 6 to 17 gigabytes per second, far below this machine's single-core streaming copy rate of 124.7 gigabytes per second, which means those kernels wait on the exponential rather than on memory. Both relu forms sit at 97 to 132 gigabytes per second, right at the line, so for relu the traffic reduction is visible as time: 1.64 to 1.72 times faster.">
+  role="img" aria-label="Achieved bandwidth of the same 5-pass-to-3-pass rewrite, measured. Both silu forms reach only 6 to 17 gigabytes per second, far below this machine's single-core streaming copy rate of 124.7 gigabytes per second, which means those kernels wait on the exponential rather than on memory. Both relu forms sit at 97 to 132 gigabytes per second, right at the line, so for relu the traffic reduction is visible as time: 1.64 to 1.72 times faster.">
   <style>
     .f-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
     .f-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
@@ -53,7 +53,7 @@
   <path class="fig-a-relu" d="M306.7 129.9 L503.3 123.4 L700.0 128.2" style="stroke-dasharray: 8 5"/>
   <path class="fig-a-silu" d="M470 62 L500 62"/><text class="f-m" x="508" y="66">silu</text>
   <path class="fig-a-relu" d="M560 62 L590 62"/><text class="f-m" x="598" y="66">relu</text>
-  <text class="f-m" x="470" y="80">solid: three nodes, dashed: one node</text>
+  <text class="f-m" x="470" y="80">solid: unfused (5 passes), dashed: fused (3 passes)</text>
   <line class="f-rule" x1="24" y1="364" x2="786" y2="364"/>
   <text class="f-s" x="24" y="384">silu never reaches the line: its kernels wait on expf, so removing 40% of the traffic buys 1.06x.</text>
   <text class="f-s" x="24" y="402">relu sits on the line: it is waiting on memory, and the same rewrite buys 1.64x.</text>
