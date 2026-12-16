@@ -1,6 +1,6 @@
 # Measurements
 
-> - **Status**: stub - the numbers below are real and were produced by the commands beside them, on the date and commit named. The page will grow as chapters report their own measurements.
+> - **Status**: written - the numbers below are the book-wide and baseline counts; each was produced by the command beside it on the date and commit named.
 > - **Rule of this book**: a number lives on this page only with the command that produced it and the commit it was read at. A number without those is a claim, not a measurement.
 
 ## The book itself
@@ -12,7 +12,7 @@ Read 2026-11-12 at commit of this repository that first contains this page.
 | Chapters | 29 | `ls -d src/[0-9][0-9]-*/ \| wc -l` |
 | Lessons (checklist items under `## Lessons`) | 151 | counted per page by `scripts/probe.py` |
 | Pages under `src/` | 47 | `find src -name '*.md' \| wc -l` |
-| Prose bytes under `src/` | 1165530 | `find src -name '*.md' \| xargs wc -c \| tail -1` |
+| Prose bytes under `src/` | 1166585 | `find src -name '*.md' \| xargs wc -c \| tail -1` |
 | Status | 29 written / 0 draft / 0 stub | `rg -o --no-filename 'Status\*\*: \S+' src/[0-9][0-9]-*/index.md \| sort \| uniq -c` |
 | Sources in the reference index | 31 | `python3 scripts/references.py` (prints the count) |
 | minfer citations tracked | 156 | `python3 scripts/minfer-drift.py --check-inventory reference/baseline-citations.json` |
@@ -39,12 +39,14 @@ Read at the [pinned baseline](baseline.md) (2026-11-16) in `github.com/yusiwen/m
 
 **These numbers were re-derived, not copied.** The project's own README, its architecture document and its support matrix disagree with each other about several counts, which is exactly why this page states its commands. When a chapter quotes one of these numbers, this page is the source.
 
-## What this page does not have yet
+## What this page does not cover
 
-| Missing | Why it is missing | Where it will come from |
+This page carries the book-wide and baseline counts; per-chapter measurements live in the chapter that quotes them and in its `facts/*.json` artifact.
+
+| Not on this page | Why | Where to find it |
 |---|---|---|
-| Throughput on any machine | no chapter is written, and this book's author has not run a benchmark for it | Chapter 28's harness, on the machine it names |
-| Any accuracy or tolerance figure | the identity gate is Chapter 27's deliverable | that chapter's fixtures |
+| Throughput on any machine | each chapter reports its own measured numbers with the machine and command | Chapters 20, 22 and 28, and their facts files |
+| Any accuracy or tolerance figure | per-chapter oracles live with their gates and fixtures | Chapter 27 and its fixtures |
 | Build time and binary size | not measured | `time cargo build --release`, recorded with the toolchain |
 | Anything marked *reported* from the project's campaign | quoted from `docs/cuda_optimization_steps/`, never re-run here | the step record it cites |
 

@@ -81,7 +81,7 @@ Every chapter opens with a compute tier, and the tier is a promise about what yo
 | ⚠️ | needs the hardware named in the chapter (an NVIDIA GPU, or a Mac for Metal) |
 | ❌ | not used in this book at all |
 
-One machine is enough for the whole core ladder (Part 0 through Part 4, plus Part 6): any CPU that runs Rust. A second machine is optional and unlocks Part 5. The book was written and measured on three, and [the machines page](../appendix/machines.md) names them with the bandwidth each one actually delivered:
+One machine is enough for the core ladder (Part 0 through Part 4) and the proof lane (Part 6): any CPU that runs Rust. A second machine is optional and unlocks Part 5. The book was written and measured on three, and [the machines page](../appendix/machines.md) names them with the bandwidth each one actually delivered:
 
 | Machine | What it is for | Bandwidth it delivered |
 |---|---|---|
@@ -95,7 +95,7 @@ If you have only a laptop, you are not locked out: Part 5 becomes reading, and t
 
 Every experiment in this book that needs a particular code path turns it on with an environment variable, and the engine has one place where those variables are read - env set, branch forced, no rebuild:
 
-<!-- code: src/config.rs::Config::from_env@e844591 -->
+<!-- code: src/config.rs::EngineConfig::from_env@e844591 -->
 ```rust
 fuse_qkv: !std::env::var("MINFER_NO_FUSE_QKV").map_or(false, |v| v == "1"),
 fuse_ffn: !std::env::var("MINFER_NO_FUSE_FFN").map_or(false, |v| v == "1"),
@@ -109,6 +109,11 @@ gpu_mem: std::env::var("MINFER_GPU_MEM").ok(),
 kv_defrag: !std::env::var("MINFER_NO_KV_DEFRAG").map_or(false, |v| v == "1"),
 cuda_graph: !std::env::var("MINFER_NO_CUDA_GRAPH").map_or(false, |v| v == "1"),
 prefill_capture: !std::env::var("MINFER_NO_PREFILL_CAPTURE")
+                .map_or(false, |v| v == "1"),
+// ...
+avx2: !std::env::var("MINFER_NO_AVX2").map_or(false, |v| v == "1"),
+avx512: !std::env::var("MINFER_NO_AVX512").map_or(false, |v| v == "1"),
+neon: !std::env::var("MINFER_NO_NEON").map_or(false, |v| v == "1"),
 ```
 <!-- /code -->
 
@@ -245,7 +250,7 @@ Read straight through if you are new to this; the six parts are a ladder and eac
 
 Three routes worth naming:
 
-1. **The core ladder** (Chapters 1-20, then 27-28) runs on any laptop and ends with a CPU engine that loads a real file, generates tokens and can prove both. If you read nothing else, read this.
+1. **The core ladder** (Chapters 1-20) runs on any laptop and ends with a CPU engine that loads a real file and generates tokens. If you read nothing else, read this.
 2. **The device lane** (Chapters 21-26) needs hardware. Read it anyway if you have none: the transferable part is the seam - which buffers the engine owns, what crosses the boundary, where the errors come from - and Chapter 21 is written so that it is legible without a GPU.
 3. **The proof lane** (Chapters 27-29) is deliberately late. If your engine is going to outlive the book, pull it earlier: everything after Chapter 20 is easier to get wrong when there is no identity gate to catch it.
 

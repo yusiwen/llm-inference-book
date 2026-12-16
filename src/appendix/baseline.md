@@ -10,7 +10,7 @@ git -C <minfer> rev-list --count --since="90 days ago" HEAD   # 1364
 ls docs/adr/[0-9]*.md | wc -l                                 # 83, all added in that window
 ```
 
-Of the **139 distinct minfer paths this book cites** (143 citations), 103 - 74 per cent - were touched in the last 30 days, and 138 (99 per cent) in the last 90 (`git -C <minfer> log --since="30 days ago" --oneline -- <path>` per citation). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
+Of the **142 distinct minfer paths this book cites** (156 citations, 154 resolving and two deliberate unresolved audit findings), 105 - 74 per cent - were touched in the 30 days ending at the baseline, and 141 (99 per cent) in the 90 days (`git -C <minfer> log --since=2026-10-17 --until=2026-11-17 --oneline e844591 -- <path>` per path; the 90-day window starts 2026-08-18). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
 
 ## The pinned baseline
 
@@ -36,7 +36,7 @@ No other page prints this hash. A chapter's `## Reading` section says "at the bo
 | Drift | Example | Covered by | Automatic? |
 |---|---|---|---|
 | **Address** | `src/graph/alloc.rs` split into a directory; `MmapState` renamed | `scripts/minfer-drift.py` | yes |
-| **Number** | ADR count 82 to 95; kernels 108 to 121; LOC | same tool, against `minfer.lock` | yes |
+| **Number** | ADR count 83 to 95; kernels 108 to 121; LOC | same tool, against `minfer.lock` | yes |
 | **Behaviour** | KV format gate moved from process-wide to per-engine; template fallback replaced by a refusal | `scripts/contract-probes.sh` + a human reading the diff | no - recorded, then judged |
 
 The tool checks every cited path with `git cat-file -e <ref>:<path>` and every `path::symbol` citation with `git grep -w <symbol> <ref> -- <path>`. A citation that must *not* resolve - two findings of [the CUDA audit](cuda-docs-audit.md) are exactly that - is listed in `reference/intentional-broken.txt`, so "this file does not exist" can be a claim the book defends instead of an error it hides.

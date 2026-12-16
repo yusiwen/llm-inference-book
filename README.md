@@ -56,7 +56,7 @@ Without Nix: `brew install mdbook` (0.5.x) and run the same commands.
 | `src/start/` | Part 0: the contract, machines, the workspace, the routing map |
 | `src/NN-<slug>/index.md` | one chapter per directory, English slug, fixed skeleton |
 | `src/figures/` | hand-authored SVGs, included inline so they follow the page theme |
-| `src/appendix/` | conventions, the decision map (82 ADRs), the reference index, measurements, the CUDA-tutorial audit, glossary, limits, where the code lives |
+| `src/appendix/` | conventions, the decision map (83 ADRs), the reference index, measurements, the CUDA-tutorial audit, glossary, limits, where the code lives |
 | `FIGURES.md` | the figure plan: 63 planned figures, their batch order and acceptance test |
 | `starter/` | the reader's engine skeleton: six empty crates, a notes template, builds offline |
 | `minfer.lock` | the pinned minfer commit and the counts the book quotes - the only place the hash lives |

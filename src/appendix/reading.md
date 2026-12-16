@@ -1,6 +1,6 @@
 # Where the Code Lives
 
-> - **Status**: draft - the pointers are correct at the [pinned baseline](baseline.md); the annotated tour of each directory grows as chapters cite it.
+> - **Status**: written - the pointers are correct at the [pinned baseline](baseline.md); the directory map covers the tree the chapters cite.
 > - **Rule of this book**: every code pointer is a path plus a symbol plus the commit it was read at. Line numbers are never published.
 
 ## The reference engine
@@ -25,7 +25,7 @@ Later commits exist. When the tree and a chapter disagree, the chapter is the th
 | `src/cuda.rs`, `src/cuda/methods/`, `src/cuda/kernels/*.cu` | the NVIDIA backend | 22-25 |
 | `src/device_tier.rs` | per-architecture tables and the gates they feed | 26 |
 | `crates/minfer-cli/src/` | CLI, server, bench, viz host, tooling | 20, 28, 29 |
-| `docs/adr/` | 82 decision records | [Decision map](adr-map.md) |
+| `docs/adr/` | 83 decision records | [Decision map](adr-map.md) |
 | `docs/cuda_optimization_steps/` | 110 optimization step records | 26 |
 | `docs/inference_e2e_walkthrough/` | one run, one document per stage | all parts |
 | `docs/cuda_tutorial/` | the contributor CUDA tutorial this book audits | [Audit](cuda-docs-audit.md) |

@@ -159,7 +159,7 @@ Where: [Ch 4](../04-quantized-blocks-the-base-formats/index.md) · L1.
 
 <div class="math-display">
 $$
-d = \frac{\max}{-8}, \qquad q_j = \operatorname{trunc}\left(\frac{x_j}{d}\right) + 8, \qquad \hat{x}_j = d\,(q_j - 8)
+d = \frac{\max}{-8}, \qquad q_j = \min\left(\operatorname{trunc}\left(\frac{x_j}{d} + 8.5\right), 15\right), \qquad \hat{x}_j = d\,(q_j - 8)
 $$
 </div>
 
@@ -171,11 +171,11 @@ Where: [Ch 4](../04-quantized-blocks-the-base-formats/index.md) · L2 and L5.
 
 <div class="math-display">
 $$
-d = \frac{\max - \min}{15}, \qquad m = \min, \qquad q_j = \operatorname{trunc}\left(\frac{x_j - m}{d}\right), \qquad \hat{x}_j = d\,q_j + m
+d = \frac{\max - \min}{15}, \qquad m = \min, \qquad q_j = \min\left(\operatorname{trunc}\left(\frac{x_j - m}{d} + 0.5\right), 15\right), \qquad \hat{x}_j = d\,q_j + m
 $$
 </div>
 
-What it tells you: a second f16 buys a minimum, so the block's range is fitted instead of centred - better on a block whose values are all positive, at two extra bytes per 32 weights (5.0 bits instead of 4.5). The two fields and the divisor are the format's (*textbook fact*); the chapter reads the block's fields and reconstructs its 32 weights.
+What it tells you: a second f16 buys a minimum, so the block's range is fitted instead of centred - better on a block whose values are all positive, at two extra bytes per 32 weights (5.0 bits instead of 4.5). The two fields, the divisor, the truncation toward zero and the clamp at 15 are the format's (*textbook fact*); the chapter reads the block's fields and reconstructs its 32 weights.
 
 Where: [Ch 4](../04-quantized-blocks-the-base-formats/index.md) · L2.
 
@@ -199,7 +199,7 @@ d = \frac{\operatorname{amax}}{127}, \qquad q_j = \operatorname{round}\left(\fra
 $$
 </div>
 
-What it tells you: eight bits per activation value, computed on the fly per 32-wide block, and here the rounding *is* a round - unlike the weight formats. This is the format that makes the integer dot product possible: a Q4_0 weight block times a Q8_0 activation block is an integer accumulation with one float multiply at the end.
+What it tells you: eight bits per activation value, computed on the fly per 32-wide block, and here the rounding *is* a round - unlike the weight formats. This is the format that makes the integer dot product possible: a Q4_0 weight block times a Q8_0 activation block is an integer accumulation with two f32 multiplies per block - one combining the two scales, one applying the product to the integer partial.
 
 Where: [Ch 4](../04-quantized-blocks-the-base-formats/index.md) · L4.
 
@@ -223,7 +223,7 @@ b = \frac{8 \times 210}{256} = 6.5625
 $$
 </div>
 
-What it tells you: a quarter of a bit short of Q8_0's 8.5, for a third less size - the format that pays for itself on the tensors where four bits visibly hurt. Its sub-block count differs from Q4_K's (sixteen of 16 weights, signed 8-bit scales, one f16 for the whole super-block), which is the field order everybody gets wrong once.
+What it tells you: about 1.94 bits (23 per cent) below Q8_0's 8.5, and about 77 per cent of Q8_0's 272 bytes for the same 256 weights - the format that pays for itself on the tensors where four bits visibly hurt. Its sub-block count differs from Q4_K's (sixteen of 16 weights, signed 8-bit scales, one f16 for the whole super-block), which is the field order everybody gets wrong once.
 
 Where: [Ch 5](../05-k-quants-and-byte-identity/index.md) · L3.
 
@@ -237,7 +237,7 @@ $$
 $$
 </div>
 
-What it tells you: the integer sum is exact and the only float work is one multiply per block - 34 bytes of activation block against 18 bytes of weight block. Every kernel in Part 2 and Part 5 is some arrangement of this one line, and the arrangement is what the speed numbers measure.
+What it tells you: the integer sum is exact and the only float work is two f32 multiplies per block (combine the two scales, then apply the product to the partial) - 34 bytes of activation block against 18 bytes of weight block. Every kernel in Part 2 and Part 5 is some arrangement of this one line, and the arrangement is what the speed numbers measure.
 
 Where: [Ch 6](../06-the-dot-product-contract/index.md) · L3; the error the Q8_0 activation contributes is budgeted in L2.
 

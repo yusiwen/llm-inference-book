@@ -63,7 +63,7 @@
   <text class="fig-mono" x="498" y="228" text-anchor="middle">6</text>
   <path class="fig-edge" d="M405 238 V 254" marker-end="url(#fig303-arrow)"/>
   <rect class="fig-card" x="40" y="256" width="730" height="104"/>
-  <text class="fig-t" x="56" y="278">one integer dot, then one float multiply</text>
+  <text class="fig-t" x="56" y="278">one integer dot, then two float multiplies</text>
   <text class="fig-s" x="56" y="300">sum (q - 8) * q_a = 4 + 0 + 0 + 0 - 8 + 4 + 0 + 6 = 6</text>
   <text class="fig-s" x="56" y="320">6 * 0.5 * 0.25 = 0.75</text>
   <text class="fig-s" x="56" y="342">the same 0.75 the f32 rows give; these toy numbers quantize exactly, real ones round</text>

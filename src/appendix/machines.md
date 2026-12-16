@@ -1,6 +1,6 @@
 # The Reference Machines
 
-> - **Status**: draft - two of the three machines are measured, one is waiting for its address; the numbers below are one afternoon of measurements, not a benchmark campaign.
+> - **Status**: written - all three machines are listed with measured bandwidths, dates and load conditions; the numbers are one afternoon of measurements, not a benchmark campaign.
 > - **Rule of this book**: a number names its machine, and a machine names its measured bandwidth. A spec sheet is not a measurement, and this page says which is which.
 
 Every performance claim in this book is either *measured on one of these machines* or *arithmetic on stated assumptions*. The arithmetic needs one number more than people expect: for decode, the ceiling is the model's bytes per token divided by how fast this machine can actually stream memory - not by the bandwidth printed on the box. So the machines come first, with the measurement that produced their number.
@@ -13,7 +13,7 @@ Every performance claim in this book is either *measured on one of these machine
 | **DGX Spark, NVIDIA GB10** | CUDA | 20 cores, aarch64 | 121 GiB unified (Grace + Blackwell) | 22-26, and every CUDA number in 24-25 |
 | **NUC11** | x86-64 with AVX2, the CPU path on a non-ARM machine | Intel i7-11700B, 8 cores / 16 threads | 62 GiB DDR4 | 6, 7 (the AVX2 halves of the SIMD chapters) |
 
-Three paths, because they fail differently: ARM's NEON with `SDOT` does integer dot products in one instruction, x86 needs AVX2 plus `dp4a`-style tricks, and the two GPUs disagree about memory entirely - one shares it with the CPU, the other does not.
+Three paths, because they fail differently: ARM's NEON with `SDOT` does integer dot products in one instruction, x86 needs AVX2 plus `dp4a`-style tricks, and the memory paths differ: the M4 Pro and the GB10 are both unified-memory machines, but the GB10's CPU path reaches only 118 GB/s while its CUDA path reaches 242 GB/s, whereas the NUC11 is a conventional DDR4 machine with one number for its CPU path.
 
 ## Three numbers per machine, not one
 

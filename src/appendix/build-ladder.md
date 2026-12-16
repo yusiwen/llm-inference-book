@@ -42,9 +42,9 @@ The order is not a suggestion. The failure this table prevents is the one nobody
 
 ## Three lanes through the ladder
 
-- **The core ladder (S0-S20, S27-S29)** runs on any laptop. It is the book, and it is enough to have a working CPU engine that loads a real GGUF file, generates tokens, and can prove both.
+- **The core ladder (S0-S20)** runs on any laptop. It is the book, and it is enough to have a working CPU engine that loads a real GGUF file and generates tokens; the proof lane adds the gates that let you defend those claims.
 - **The device lane (S21-S26)** needs hardware: S21 wants a Mac, S22-S26 want an NVIDIA GPU. A reader without one reads these chapters and skips the probes - the seam is the transferable part, and Chapter 21 says so in its first line.
-- **The proof lane (S27-S28)** is deliberately late. It could be moved earlier, and if your engine is going to grow past a toy you probably should: everything after S20 is easier to get wrong when there is no identity gate to catch it.
+- **The proof lane (S27-S29)** is deliberately late. It could be moved earlier, and if your engine is going to grow past a toy you probably should: everything after S20 is easier to get wrong when there is no identity gate to catch it.
 
 ## What each step leaves undone
 

@@ -1,9 +1,9 @@
 # Reference Index
 
-> - **Status**: draft - every entry is real and every arXiv ID was resolved against the arXiv API on 2026-11-12; the "used in" column is generated from the chapters, not typed.
+> - **Status**: written - every entry is real and every arXiv ID was resolved against the arXiv API on 2026-11-12; the "used in" column is generated from the chapters, not typed.
 > - **Rule of this book**: this page lists what the book sends you to read, and where each source is used. It is the one page allowed to keep growing, because the field it describes keeps growing.
 
-29 sources on four shelves: **16 papers**, **5 books**, **8 specifications or vendor manuals**, plus the reference implementation's own documentation, which is not a citation but is the largest single body of reading this book assigns.
+31 sources on four shelves: **17 papers**, **5 books**, **9 specifications or vendor manuals**, plus the reference implementation's own documentation, which is not a citation but is the largest single body of reading this book assigns.
 
 ## How this page works
 
@@ -71,7 +71,7 @@ minfer is not a citation, and this book reads a specific commit of it, the [pinn
 | Question | Where it is answered |
 |---|---|
 | Where do I start in that repository? | [Where the code lives](reading.md) - the directory-to-chapter table |
-| What were the decisions, and why? | [The Decision Map](adr-map.md) - 82 ADRs, with the chapters that use them |
+| What were the decisions, and why? | [The Decision Map](adr-map.md) - 83 ADRs, with the chapters that use them |
 | What has the project measured about itself? | [Measurements](measurements.md), and `docs/TEST-BASELINES.md` there |
 | What does it not do? | [Limits](limits.md), which points at the project's own inventories |
 
