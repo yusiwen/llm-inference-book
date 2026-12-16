@@ -10,7 +10,7 @@ git -C <minfer> rev-list --count --since="90 days ago" HEAD   # 1364
 ls docs/adr/[0-9]*.md | wc -l                                 # 83, all added in that window
 ```
 
-Of the **142 distinct minfer paths this book cites** (156 citations, 154 resolving and two deliberate unresolved audit findings), 105 - 74 per cent - were touched in the 30 days ending at the baseline, and 141 (99 per cent) in the 90 days (`git -C <minfer> log --since=2026-10-17 --until=2026-11-17 --oneline e844591 -- <path>` per path; the 90-day window starts 2026-08-18). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
+Of the **143 distinct minfer paths this book cites** (175 citations, 173 resolving and two deliberate unresolved audit findings), 106 - 74 per cent - were touched in the 30 days ending at the baseline, and 142 (99 per cent) in the 90 days (`git -C <minfer> log --since=2026-10-17 --until=2026-11-17 --oneline e844591 -- <path>` per path; the 90-day window starts 2026-08-18). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
 
 ## The pinned baseline
 

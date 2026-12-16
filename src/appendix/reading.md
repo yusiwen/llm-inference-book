@@ -11,6 +11,8 @@
 
 Later commits exist. When the tree and a chapter disagree, the chapter is the thing that needs updating, and the symbol is how you find where.
 
+This page is the **module view** of the tree: what lives in each directory and which chapters read it. For the same code in the order one inference visits it - step, chapter, symbol - read [One Run: Step, Chapter, Code](run-map.md).
+
 ## How the engine is laid out
 
 | Path | What it holds | Book chapter |
@@ -52,3 +54,4 @@ cargo build --release --features cuda  # on an NVIDIA machine
 - `docs/BUILD.md` - toolchain, features, and the linking choices behind `cuda` and `cuda_static`
 - `docs/GATE-CONTRACT.md` - what counts as done in that repository
 - [Measurements](measurements.md) - how this book's counts were produced
+- [One Run: Step, Chapter, Code](run-map.md) - the run view of this directory map

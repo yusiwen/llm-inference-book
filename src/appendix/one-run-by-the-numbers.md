@@ -295,6 +295,7 @@ This page is not a substitute for those: it is the map you can keep in your head
 ## 13. Where this page sits
 
 - It is not a stage: the twenty-nine numbered chapters are the stages, and this one runs all of them at once on data small enough to check.
+- For the same path in **engine order** - every step with the chapter that teaches it and the minfer symbol beside it - read [One Run: Step, Chapter, Code](run-map.md).
 - It reads in one pass (about fifteen minutes) before Chapter 1; come back to it after Chapter 14 for the graph, and after Chapter 20 to see why the decode loop has the shape it does.
 - Every claim about the real model is the chapter's; every number here is the toy's own definition, and section 11 is the table that keeps the two apart.
 - minfer's own documentation walks the same path at real numbers, stage by stage, in its end-to-end walkthrough - this page is the opposite trade and is not a copy of it.
