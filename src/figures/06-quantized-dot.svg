@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 420" width="100%" style="max-width:100%;height:auto"
-     role="img" aria-label="Dataflow of a quantized dot product: an f32 activation row is quantized once into Q8_0 blocks with an f16 scale per 32 values, each block is multiplied against a Q4_0 block of 32 nibbles plus its f16 scale using integer arithmetic, the 32 products are summed exactly into an int32, and one float multiply per block applies the products of the two scales before a final float sum.">
+     role="img" aria-label="Dataflow of a quantized dot product: an f32 activation row is quantized once into Q8_0 blocks with an f16 scale per 32 values, each block is multiplied against a Q4_0 block of 32 nibbles plus its f16 scale using integer arithmetic, the 32 products are summed exactly into an int32, and two float multiplies per block - one combining the two scales, one applying the product to the partial - precede a final float sum.">
   <style>
     .fig-box  { fill: var(--table-alternate-bg, #0f2438); stroke: var(--quote-border, #274357); stroke-width: 1; }
     .fig-t    { fill: var(--fg, #dce6f0); font-size: 12.5px; font-weight: 600; }
@@ -35,13 +35,13 @@
   <rect class="fig-box" x="566" y="130" width="220" height="104" rx="4"/>
   <text class="fig-t" x="578" y="152">scale, once per block</text>
   <text class="fig-s" x="578" y="172">f32 = partial x d_w x d_a</text>
-  <text class="fig-s" x="578" y="190">28 float multiplies, not 896</text>
-  <text class="fig-m" x="578" y="210">these 28 f32 values are summed</text>
+  <text class="fig-s" x="578" y="190">56 float multiplies, not 896: two per block</text>
+  <text class="fig-m" x="578" y="210">these 56 f32 products are summed</text>
   <text class="fig-m" x="578" y="226">in f32: the only float work left</text>
   <path class="fig-line" d="M542 182 L564 182" marker-end="url(#ar)"/>
   <text class="fig-t" x="24" y="316">the contract, in three numbers</text>
   <text class="fig-s" x="24" y="338">weights read as bytes, never dequantized into a buffer</text>
   <text class="fig-s" x="24" y="357">int32 accumulator: 32 x 8 x 127 = 32,512 worst case, so i16 is legal for Q4_0 and for nothing heavier</text>
-  <text class="fig-s" x="24" y="376">one f32 multiply per block: 28 per 896, and the activations were quantized once for all of them</text>
+  <text class="fig-s" x="24" y="376">two f32 multiplies per block: 56 per 896, and the activations were quantized once for all of them</text>
   <text class="fig-m" x="24" y="400">measured on this book's file, 512 rows: 7.7e-04 of the norm product, and the integer arithmetic contributes 0</text>
 </svg>

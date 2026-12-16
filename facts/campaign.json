@@ -1,10 +1,10 @@
 {
  "artifact": "campaign",
  "source": "/Users/yusiwen/git/mine/minfer/docs/cuda_optimization_steps",
- "source_rev": "c08589d",
- "steps": 113,
+ "source_rev": "e844591",
+ "steps": 110,
  "verdicts": {
-  "LANDED": 43,
+  "LANDED": 40,
   "REVERTED": 15,
   "MEAS-ONLY": 3,
   "CLOSED": 2,
@@ -17,20 +17,20 @@
   "102-draft-scale-sweep",
   "103-q40-q80-mmvq"
  ],
- "landed": 43,
+ "landed": 40,
  "not_landed": 70,
  "reverted": 16,
- "landed_pct": 38.1,
- "reverted_pct": 14.2,
- "with_preregistered_bar": 20,
- "without_preregistered_bar": 93,
- "bar_pct": 17.7,
- "with_verification_section": 102,
- "with_result_block": 101,
- "median_lines": 230,
+ "landed_pct": 36.4,
+ "reverted_pct": 14.5,
+ "with_preregistered_bar": 18,
+ "without_preregistered_bar": 92,
+ "bar_pct": 16.4,
+ "with_verification_section": 99,
+ "with_result_block": 98,
+ "median_lines": 236,
  "date_range": [
   "2026-07-15",
-  "2026-11-24"
+  "2026-10-20"
  ],
  "rows": [
   {
@@ -208,30 +208,6 @@
    "verification": true,
    "result_block": true,
    "lines": 263
-  },
-  {
-   "doc": "111-c4-packed-decode-epilogue-and-two-cell",
-   "verdict": "LANDED",
-   "bar": false,
-   "verification": true,
-   "result_block": true,
-   "lines": 133
-  },
-  {
-   "doc": "112-c4-packed-decode-four-cells-per-warp",
-   "verdict": "LANDED",
-   "bar": true,
-   "verification": true,
-   "result_block": true,
-   "lines": 184
-  },
-  {
-   "doc": "113-c4-packed-decode-metal-fused-epilogue",
-   "verdict": "LANDED",
-   "bar": true,
-   "verification": true,
-   "result_block": true,
-   "lines": 227
   },
   {
    "doc": "12-r5-r6-rerank-rewrite-spec",
@@ -938,5 +914,5 @@
    "lines": 95
   }
  ],
- "note": "The bar count is deliberately strict. 'bar' also appears in these records as a tolerance ('bar +/-1%') or as a roofline reference; counting those would turn 20 into something larger and would answer a different question. What is counted is a decision threshold stated before the measurement, and the campaign's own house rule asks for exactly that."
+ "note": "The bar count is deliberately strict. 'bar' also appears in these records as a tolerance ('bar +/-1%') or as a roofline reference; counting those would turn 18 into something larger and would answer a different question. What is counted is a decision threshold stated before the measurement, and the campaign's own house rule asks for exactly that."
 }

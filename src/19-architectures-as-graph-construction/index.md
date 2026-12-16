@@ -180,7 +180,7 @@ shapes, and not crash - it would produce plausible text with a corrupted attenti
 
 <figure class="book-figure">{{#include ../figures/19-family-deltas.svg}}</figure>
 
-*Figure 19.1 - one dense layer with the four places these families diverge marked, and what each divergence costs: a shape (head width), an op (per-head q/k norm), a loader rule (a bias, or its absence; a tied output), and - the one people miss - a fusion that stops being applicable.*
+*Figure 19.1 - one dense layer with the four places these families diverge marked, and what each divergence costs: a shape (head width), an op (per-head q/k norm), a loader rule (a bias, or its absence; a tied output), and - the one people miss - a new family-specific fused op (`FusedQkvNorm`) that Qwen2's fused QKV kernel cannot stand in for.*
 
 The Qwen3 builder states its own deltas in the module comment, and states the cost of one of them:
 
@@ -203,10 +203,12 @@ The Qwen3 builder states its own deltas in the module comment, and states the co
 ```
 <!-- /code -->
 
-Two deltas and a *sacrifice*. The second delta is an op that must be inserted *between* two ops a fused kernel
-already performs in one pass, so on the fused path it cannot be expressed, and Qwen3 decode falls back to the
-unfused chain of three matmuls. That is the real shape of a new family's cost: not lines, but an optimisation you
-can no longer take. The fused-FFN path *is* reused, because the feed-forward is Qwen2-identical.
+Two deltas and a new fused op. The second delta is an op that must be inserted *between* two ops a fused kernel
+already performs in one pass, so Qwen2's `Op::FusedQKV` cannot express it. Qwen3 decode instead builds its own
+`Op::FusedQkvNorm` (one concat matmul plus per-head norm plus no-bias rope/store) when `nt == 1`, the layer is on
+a GPU device, `fuse_qkv` is enabled and the weight layout allows it; otherwise it takes the unfused chain of three
+matmuls. The fused-FFN path *is* reused, because the feed-forward is Qwen2-identical. That is the real shape of a
+new family's cost: not just lines, but a new fused op in the vocabulary, with its own capability guard.
 
 Where the two deltas live is four lines:
 
@@ -413,7 +415,7 @@ not a family decision.
 | Feature | Qwen2 / Qwen2.5 | Qwen3 | Llama 3.x | Where it shows in the graph |
 |---|---|---|---|---|
 | head dimension | `n_embd / n_head` | from metadata (`n_embd_head`) | from metadata | width of q/k/v and of a KV cell; the RoPE dims; the attention scale |
-| query/key norm | none | per-head RMSNorm after the projections | none | an `Op::QkNorm` pair, and the loss of the fused qkv+rope path |
+| query/key norm | none | per-head RMSNorm after the projections | none | an `Op::QkNorm` pair, and a family-specific `FusedQkvNorm` decode op (Qwen2's `FusedQKV` cannot carry the norm; unfused remains the fallback) |
 | attention bias | optional, read when present | none | tolerated absent | a bias+rope+store kernel on decode, or three matmuls plus an `add` |
 | tied output embedding | tie when `output.weight` is absent | tie when absent | tie when absent | one matmul against the embedding instead of a second tensor |
 | RoPE table | from `rope.freq_base` | same, wider table | `llama3` scaling factors | the `rope` node's inputs, and the size of the table it reads |

@@ -191,10 +191,14 @@ SPECIAL_TYPE_NAMES = {2: "unknown", 3: "control", 4: "user-defined", 5: "unused"
 
 
 def special_tokens(tok):
-    """The tokens the file declares special, by `tokenizer.ggml.token_type` - never by their spelling."""
+    """The tokens the engine treats as special: token_type 2 (unknown), 3 (control) or 4 (user-defined), never by spelling.
+
+    Type 5 (`unused`) and type 6 (`byte`) are reported in the histogram but are not part of the engine's
+    `special_tokens` table (see `Tokenizer::load` in `src/tokenizer.rs`).
+    """
     out = []
     for i, t in enumerate(tok["types"]):
-        if t in (3, 4, 5, 6):
+        if t in (2, 3, 4):
             out.append((tok["tokens"][i], i, SPECIAL_TYPE_NAMES[t]))
     return out
 
@@ -368,6 +372,7 @@ def collect(path):
             "byte_tokens": sum(1 for t in tok["tokens"] if len(t) == 1 and t in CHAR_TO_BYTE),
             "special_tokens": [{"token": s, "id": i, "type": ty} for s, i, ty in special_tokens(tok)][:12],
             "n_special": len(special_tokens(tok)),
+            "n_unused": type_hist.get("5", 0),
         },
         "pre_pattern": QWEN2_PATTERN,
         "fixtures": fixtures,

@@ -1,7 +1,7 @@
 {
  "script": "scripts/tok.py",
  "machine": "arm64, Darwin 27.2.0",
- "compiler": "python 3.15.2, regex 2026.11.9",
+ "compiler": "python 3.14.10, regex 2026.9.29",
  "invocation": "python3 scripts/tok.py ~/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --out facts/tokenizer.json",
  "gguf": {
   "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
@@ -99,7 +99,8 @@
     "type": "control"
    }
   ],
-  "n_special": 293
+  "n_special": 22,
+  "n_unused": 271
  },
  "pre_pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
  "fixtures": [

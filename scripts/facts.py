@@ -1057,6 +1057,7 @@ def render_tok_vocab(f):
         ("Merges", f"{g['merges']:,}"),
         ("Single-byte tokens", f"{g['byte_tokens']}"),
         ("Tokens declared special", f"{g['n_special']:,}"),
+        ("Unused placeholder slots", f"{g.get('n_unused', 0):,}"),
         ("`tokenizer.ggml.model`", f"`{g['model']}`"),
         ("`tokenizer.ggml.pre`", f"`{g['pre']}`"),
         ("Normalizer", "not recorded in the file"),
@@ -1789,12 +1790,14 @@ def render_attn_decode(f):
     out.append(f"| 8,192 keys against 128 | | {f['decode']['byte_ratio_8k_over_128']:.0f}x the bytes | "
                f"{f['decode']['time_ratio_8k_over_128']:.0f}x the time |")
     out.append("")
-    out.append(f"Sixty-four times the cache costs sixty-four times the time: decode attention is linear in "
-               f"context, with no economy of scale, because every key must be read and scored once. The bandwidth "
-               f"column is the interesting one - **{cs[-1]['gb_s']:.1f} GB/s** against the machine's 247 - and it "
-               f"is not a bug in the kernel: one block on one multiprocessor cannot saturate a device's memory "
-               f"system. That is the case for split-KV (Lesson 4): cut the cache into pieces, give each piece a "
-               f"block on its own SM, and reduce the partials afterwards.")
+    out.append(f"{f['decode']['byte_ratio_8k_over_128']:.0f} times the cache costs "
+               f"{f['decode']['time_ratio_8k_over_128']:.0f} times the time at this size: the fixed cost of "
+               f"one block is still a large share of the 128-key row, so the step is not yet linear in context. "
+               f"As the prefix grows the fixed term stops mattering and every key must be read and scored once - "
+               f"the linear asymptote. The bandwidth column is the interesting one - **{cs[-1]['gb_s']:.1f} GB/s** "
+               f"against the machine's 247 - and it is not a bug in the kernel: one block on one multiprocessor "
+               f"cannot saturate a device's memory system. That is the case for split-KV (Lesson 4): cut the cache "
+               f"into pieces, give each piece a block on its own SM, and reduce the partials afterwards.")
     return out
 
 
@@ -1819,7 +1822,7 @@ def render_attn_graph(f):
 def render_campaign_verdicts(f):
     """Chapter 26: what a real campaign's record contains, counted."""
     v = f["verdicts"]
-    out = ["| Verdict in the record | Count | Share of 113 |", "|---|---|---|"]
+    out = [f"| Verdict in the record | Count | Share of {f['steps']} |", "|---|---|---|"]
     order = ["LANDED", "REVERTED", "REVERTED / MEAS-ONLY", "MEAS-ONLY", "CLOSED"]
     for k in order:
         if k in v:

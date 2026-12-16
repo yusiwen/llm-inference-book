@@ -296,7 +296,7 @@ The reason to internalise this is that it changes where bugs live. If `[batch, h
 
 Two habits follow, and they are the practical content of this lesson.
 
-**Keep weights two-dimensional, and describe four dimensions at the point of use.** `blk.5.attn_v.weight` is `[896, 128]` in the file - 896 contiguous values per row, 128 rows - because that is how the quantizer wrote it. The forward pass that needs 14 heads of 64 dimensions from it does not reshape the tensor; it computes eight offsets and hands each kernel a view. When a shape is asserted in a test, assert the **offset**, not the shape: `row_bytes(k) == 616 * k` is a claim the file settles, while "shape is [14, 64]" is a claim your own code made up.
+**Keep weights two-dimensional, and describe four dimensions at the point of use.** `blk.5.attn_v.weight` is `[896, 128]` in the file - 896 contiguous values per row, 128 rows - because that is how the quantizer wrote it. The forward pass needs **2 key/value heads of 64 dimensions** from it (the 14 query heads read those two through GQA); it does not reshape the tensor, it computes the two heads' offsets (`hk * 64 * row_bytes`) and hands each kernel a view. When a shape is asserted in a test, assert the **offset**, not the shape: `row_bytes(k) == 616 * k` is a claim the file settles, while "shape is [2, 64]" is a claim your own code made up.
 
 **One array of strides, used everywhere, beats four special cases.** Separate code paths for one-, two- and four-dimensional tensors are where implementations of this kind start disagreeing with themselves about which dimension is contiguous. `ne[0]` is contiguous for a bias, for a weight row, and for the last axis of an activation; the same `offset = sum(i[k] * stride[k])` works for all three.
 

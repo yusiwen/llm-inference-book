@@ -128,7 +128,7 @@ The fourth column is the one that matters for the contract: the error the intege
 
 <figure class="book-figure">{{#include ../figures/06-quantized-dot.svg}}</figure>
 
-*Figure 6.2 - the contract as dataflow: the activation row quantized once, per-block integer dot products accumulated exactly, and one f32 multiply per block to restore the scale.*
+*Figure 6.2 - the contract as dataflow: the activation row quantized once, per-block integer dot products accumulated exactly, and two f32 multiplies per block - one to combine the two scales, one to apply them to the partial.*
 
 Here is the whole kernel, scalar version, with the parts named:
 
@@ -138,14 +138,14 @@ fn dot_q4_0_q8_0(w: &[u8], a: &[u8], blocks: usize) -> f32 {
     for b in 0..blocks {
         let wb = &w[b * 18..];                    // d_w (f16), 16 nibble bytes
         let ab = &a[b * 34..];                    // d_a (f16), 32 i8
-        let d = f16(wb, 0) * f16(ab, 0);           // <- the only float multiply per block
+        let d = f16(wb, 0) * f16(ab, 0);           // <- one of two float multiplies: combine the scales
         let mut acc = 0i32;                        // <- the accumulator, exact
         for j in 0..16 {
             let q = wb[2 + j];
             acc += ((q & 0x0F) as i32 - 8) * (ab[2 + j] as i8 as i32);
             acc += ((q >> 4) as i32 - 8) * (ab[2 + j + 16] as i8 as i32);
         }
-        sum += acc as f32 * d;                     // <- the scale correction, once per 32 weights
+        sum += acc as f32 * d;                     // <- the second multiply: apply the scale to the partial, once per 32 weights
     }
     sum
 }
@@ -155,7 +155,7 @@ Three properties of that code are the contract, and the third is the one people 
 
 **The accumulation is exact.** `acc` is an i32 and every term is an integer, so there is no rounding anywhere inside the loop. The measured column in Lesson 2 proves it: the difference between the integer path and the *same* quantized activations computed in f64 is **0.00e+00** on every row. All of the error is upstream, in what was rounded before the kernel ran.
 
-**The scale is applied once per block, in f32.** 28 multiplies per 896 weights, not 896. That is where the speed comes from, and it is also where the naive path pays: the dequantize-then-dot version writes 32 floats into memory and multiplies each of them, so it does roughly 29 times more floating-point work for the same answer.
+**The scale is applied once per block, in f32, with two multiplies.** 56 multiplies per 896 weights, not 896: one multiply per block combines the two scales and one applies the product to the integer partial. That is where the speed comes from, and it is also where the naive path pays: the dequantize-then-dot version writes 32 floats per block and multiplies each of them before the dot, so it does roughly 32 times more floating-point multiplies for the same answer (1,792 against 56 per 896 weights).
 
 **The accumulator width is a property of the format, not of your data.** A block's partial sum is bounded by construction: 32 weights of magnitude at most 8 (Q4_0), times activations of at most 127:
 
@@ -206,7 +206,7 @@ A kernel is not a function of a tensor; it is a function of a **pair** of tensor
 |---|---|---|---|---|
 | Q4_0 | Q8_0 | integer dot, i32 partial, f32 scale | yes, to 7.7e-04 of the norm product | **measured**, 512 real rows |
 | Q8_0 | Q8_0 | integer dot, i32 partial, f32 scale | yes, exactly (activation rounding is nil) | **measured**, 512 real rows |
-| Q4_K | Q8_K | super-block dot; activation is 256-wide with per-16 i8 scales and an f32 `d` | by the same construction, not measured here | not measured: the activation format itself is different |
+| Q4_K | Q8_K | super-block dot; activation is a 256-wide Q8_K block with an f16 `d`, per-16 i16 precomputed sums (`bsums`), and a 16-byte `scales` field the dots do not use | by the same construction, not measured here | not measured: the activation format itself is different |
 | Q4_K | f32 | dequantize to f32, then f32 fma | exact by definition | trivial |
 | f32 | f32 | f32 fma | this *is* the definition | measured against f64: 2.2e-07 |
 
@@ -317,9 +317,9 @@ The second nibble's partner is **sixteen positions later** (`yb[2 + j + 16]`), n
 
 | Weight dtype | Activation dtype | Kernel family | Same result as dequantize-then-dot? | Your status |
 |---|---|---|---|---|
-| Q4_0 | Q8_0 | integer dot, i32 partial, one f32 multiply per block | yes, 7.7e-04 of the norm product; integer arithmetic contributes 0 | measured here |
+| Q4_0 | Q8_0 | integer dot, i32 partial, two f32 multiplies per block | yes, 7.7e-04 of the norm product; integer arithmetic contributes 0 | measured here |
 | Q8_0 | Q8_0 | the same shape, 127 x 127 magnitudes (i16 illegal) | yes, exactly | measured here |
-| Q4_K | Q8_K | 256-wide super-block; activation carries per-16 i8 scales and an f32 d | by construction, unmeasured here | not measured |
+| Q4_K | Q8_K | 256-wide super-block; activation carries an f16 d, per-16 i16 bsums, and an unused i8 scales field | by construction, unmeasured here | not measured |
 | Q4_K | f32 | dequantize, then f32 fma | exact by definition | trivial |
 | f32 | f32 | f32 fma | this is the definition | measured to 2.2e-07 vs f64 |
 

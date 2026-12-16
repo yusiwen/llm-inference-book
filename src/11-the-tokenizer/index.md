@@ -61,7 +61,8 @@ Two arrays in the file decide almost everything:
 | Tokens in the vocabulary | 151,936 |
 | Merges | 151,387 |
 | Single-byte tokens | 256 |
-| Tokens declared special | 293 |
+| Tokens declared special | 22 |
+| Unused placeholder slots | 271 |
 | `tokenizer.ggml.model` | `gpt2` |
 | `tokenizer.ggml.pre` | `qwen2` |
 | Normalizer | not recorded in the file |
@@ -131,6 +132,20 @@ fn bpe_encode(&self, token: &str) -> Vec<u32> {
         let merged = format!("{}{}", word[idx], word[idx + 1]);
         word.splice(idx..=idx + 1, std::iter::once(merged));
     }
+
+    // Look up each merged piece; a piece with no token is emitted byte by
+    // byte (byte-level BPE maps every byte to a vocabulary entry — `load`
+    // refuses a vocabulary where that is not true, so this never drops
+    // bytes silently, unlike the old `unwrap_or(0)`).
+    let mut out = Vec::with_capacity(word.len());
+    for piece in &word {
+        match self.vocab.get(piece) {
+            Some(&id) => out.push(id),
+            None => out.extend(self.byte_fallback(piece)),
+        }
+    }
+    out
+}
 ```
 <!-- /code -->
 
@@ -312,7 +327,7 @@ not a claim that hand-written tables are better.
 ### Lesson 4 · Special tokens, byte fallback, and characters that must not vanish
 
 A vocabulary has more than text in it. The file classifies every entry with `tokenizer.ggml.token_type`, and the
-histogram is what "declared special" means:
+histogram separates the normal vocabulary, declared specials, and unused reserved slots:
 
 <!-- facts: tokenizer.tok-specials -->
 | `token_type` | Meaning | Count |
@@ -332,8 +347,10 @@ histogram is what "declared special" means:
 | `<\|box_start\|>` | 151648 | control |
 <!-- /facts -->
 
-293 of the 151,936 entries are special: the 20 control tokens, the 2 user-defined ones, and the 271 unused
-placeholders the trainer reserved. 151,643 + 293 = 151,936, so the split is exact.
+293 of the 151,936 entries are non-normal: the 20 control tokens, the 2 user-defined ones, and the 271 unused
+placeholders the trainer reserved. 151,643 + 293 = 151,936, so the split is exact. Only the 22 declared
+control/user-defined tokens are special to the engine's match-before-BPE table; the 271 unused slots are
+reserved ids and are not matched as specials.
 
 That accounting is also the cleanest thing to check on any file you meet, because the two vocabularies agree
 where it matters and disagree where it does not: the GGUF's 151,643 normal entries are exactly the reference
@@ -620,5 +637,5 @@ is a week of your life.
 <!-- /facts -->
 
 <!-- facts: tokenizer.provenance -->
-*`scripts/tok.py`; encodes a fixture set of awkward strings from the vocabulary and merges inside the GGUF, and decodes the ids back; the ids are compared one by one against the reference tokenizer implementation (scripts/tok-check.py, HuggingFace `tokenizers` on the model family's own `tokenizer.json`); on **arm64, Darwin 27.2.0, python 3.15.2, regex 2026.11.9**; exact id equality on every fixture string; nothing here is averaged. Command: see [the provenance index](../appendix/provenance.md#tokenizer). Raw numbers: `facts/tokenizer.json`.*
+*`scripts/tok.py`; encodes a fixture set of awkward strings from the vocabulary and merges inside the GGUF, and decodes the ids back; the ids are compared one by one against the reference tokenizer implementation (scripts/tok-check.py, HuggingFace `tokenizers` on the model family's own `tokenizer.json`); on **arm64, Darwin 27.2.0, python 3.14.10, regex 2026.9.29**; exact id equality on every fixture string; nothing here is averaged. Command: see [the provenance index](../appendix/provenance.md#tokenizer). Raw numbers: `facts/tokenizer.json`.*
 <!-- /facts -->

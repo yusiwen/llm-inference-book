@@ -290,7 +290,9 @@ fn py_split(recv: &str, args: &[PyArg], from_right: bool) -> Result<PyValue, Str
 The first argument of `split` decides which of two algorithms runs, and `None` selects the other one: whitespace
 mode, where runs of whitespace separate, no empty strings are returned, and leading and trailing whitespace is
 dropped. `split(",")` on `"a,,b"` returns an empty string in the middle; `split()` never returns one. Templates
-use both, and the Qwen3 reasoning template uses `split(None, 1)` to separate a model's reasoning from its answer.
+use both, and the Qwen3 reasoning template uses `split('</think>')` and `split('<think>')` (with `rstrip`/`lstrip`)
+to separate a model's reasoning from its answer; `split(None, 1)` is one of the CPython shapes a template *may*
+call, not the one Qwen3 actually calls here.
 
 These are not corner cases invented for the chapter. They are the shapes CPython gives, verified by running
 CPython:

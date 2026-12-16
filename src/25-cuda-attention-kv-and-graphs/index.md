@@ -105,7 +105,7 @@ Decode is one query against a cache of `n_ctx` keys, so there is no score matrix
 | cache of 8,192 keys | 220 us | 2.10 MB | 9.5 GB/s |
 | 8,192 keys against 128 | | 64x the bytes | 18x the time |
 
-Sixty-four times the cache costs sixty-four times the time: decode attention is linear in context, with no economy of scale, because every key must be read and scored once. The bandwidth column is the interesting one - **9.5 GB/s** against the machine's 247 - and it is not a bug in the kernel: one block on one multiprocessor cannot saturate a device's memory system. That is the case for split-KV (Lesson 4): cut the cache into pieces, give each piece a block on its own SM, and reduce the partials afterwards.
+64 times the cache costs 18 times the time at this size: the fixed cost of one block is still a large share of the 128-key row, so the step is not yet linear in context. As the prefix grows the fixed term stops mattering and every key must be read and scored once - the linear asymptote. The bandwidth column is the interesting one - **9.5 GB/s** against the machine's 247 - and it is not a bug in the kernel: one block on one multiprocessor cannot saturate a device's memory system. That is the case for split-KV (Lesson 4): cut the cache into pieces, give each piece a block on its own SM, and reduce the partials afterwards.
 <!-- /facts -->
 
 Sixty-four times the cache costs eighteen times the time here, and both ends of that table are dominated by the same thing: **the kernel is too small to fill the machine**. One block on one multiprocessor cannot saturate a device's memory system, so the effective bandwidth is a few per cent of the 247 GB/s Chapter 22 measured.

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 400" width="100%" style="max-width:100%;height:auto"
-  role="img" aria-label="One dense transformer layer with the four places model families diverge marked: the q k v projection widths and their optional bias, a per-head q and k normalization that only some families have, and a tied output embedding at the end of the model. The per-head normalization costs the fused qkv+rope decode path, because it sits between two operations that the fused kernel performs in one pass.">
+  role="img" aria-label="One dense transformer layer with the four places model families diverge marked: the q k v projection widths and their optional bias, a per-head q and k normalization that only some families have, and a tied output embedding at the end of the model. The per-head normalization sits between two operations that Qwen2's fused qkv+rope kernel performs in one pass, so Qwen3 needs its own FusedQkvNorm decode op (with unfused fallback).">
   <style>
     .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
     .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
@@ -37,9 +37,9 @@
   <text class="g-m" x="278" y="110">head_dim comes from metadata when a family decouples it; k/v also carry</text>
   <text class="g-m" x="278" y="126">an optional bias that one family reads and another does not have at all.</text>
   <line class="g-link" x1="220" y1="136" x2="272" y2="136"/>
-  <text class="g-m" x="278" y="148">2) an op between two fused ones: this is the expensive difference. The</text>
-  <text class="g-m" x="278" y="164">fused decode kernel does bias + rope + store in one pass and cannot</text>
-  <text class="g-m" x="278" y="180">express a norm in between, so the family that needs it loses the fusion.</text>
+  <text class="g-m" x="278" y="148">2) an op between two fused ones: Qwen2's fused kernel does bias + rope +</text>
+  <text class="g-m" x="278" y="164">store in one pass and cannot express a norm in between, so Qwen3 adds</text>
+  <text class="g-m" x="278" y="180">its own FusedQkvNorm decode op (unfused chain is the fallback).</text>
   <line class="g-link" x1="220" y1="166" x2="272" y2="166"/>
   <text class="g-m" x="278" y="196">3) the rope table: the base and the frequency scale come from metadata,</text>
   <text class="g-m" x="278" y="212">one family adds per-pair scaling factors, and the table's width follows</text>

@@ -63,7 +63,7 @@ Why does the extra description help? Because one scale has to cover every weight
 *`scripts/kquant-check.py`; decodes K-quant super-blocks from adversarial random bytes, from real weights, and from the format's own packing; bit-exact comparisons, exhaustive over the blocks sampled. Command: see [the provenance index](../appendix/provenance.md#kquant-check). Read from `qwen2.5-0.5b-instruct-q4_k_m.gguf`; its sha256 is recorded in `facts/kquant-check.json`.*
 <!-- /facts -->
 
-Read the two Q4 lines against each other, because they are the two designs under comparison. Q4_0's median block **reaches 14 of its 16 levels**; Q4_K's median sub-block reaches **15 of 16**, and its tenth percentile is 14 where Q4_0's is 12. The gain is real but modest - and that is the honest finding: the affine minimum buys about a level of range use, which is the same mechanism Chapter 4 measured on the legacy pair: Q4_1 is 13 per cent better than Q4_0 at the same bit width (7.98 per cent to 6.94 per cent), purely because it carries the minimum.
+Read the two Q4 lines against each other, because they are the two designs under comparison. Q4_0's median block **reaches 14 of its 16 levels**; Q4_K's median sub-block reaches **15 of 16**, and its tenth percentile is 14 where Q4_0's is 12. The gain is real but modest - and that is the honest finding: the affine minimum buys about a level of range use, which is the same mechanism Chapter 4 measured on the legacy pair: Q4_1 is 13 per cent better than Q4_0 (7.98 per cent to 6.94 per cent) while costing 0.5 more bit per weight (5.00 against 4.50), because it carries the minimum.
 
 Where the super-block earns its place is not the median block at all - it is the tail. Chapter 4 found a real block where one weight was 13 times the mean of the other 31, and the step chosen for it was 1.63 times wider than the other 31 values. In a super-block that damage is capped at 32 weights, and the neighbouring 224 keep their own grids. The eight scales are eight chances to fit, and the design exists for the blocks that need the ninth.
 
@@ -86,7 +86,7 @@ pub const Q8KB: usize = 2 + 256 + 16 + 32; // 306
 ```
 <!-- /code -->
 
-`Q4B` 18, `Q8B` 34, `Q4KB` 144, `Q6KB` 210, and `Q8KB` written as its parts (`2 + 256 + 16 + 32`) rather than as a number - which is the one place in the engine where a super-block's anatomy is legible at a glance. 144 bytes of Q4_K is 8 sub-blocks of `(2 + 2 + 16)` plus the 12-byte scale tail this lesson unpacks on paper; 210 of Q6_K is `128 + 64 + 16 + 2`. Those are the constants behind the bits-per-weight column, and they are literally `sizeof` from the reference header.
+`Q4B` 18, `Q8B` 34, `Q4KB` 144, `Q6KB` 210, and `Q8KB` written as its parts (`2 + 256 + 16 + 32`) rather than as a number - which is the one place in the engine where a super-block's anatomy is legible at a glance. 144 bytes of Q4_K is 8 sub-blocks of 16 bytes of `qs` plus the 12-byte scale tail this lesson unpacks on paper and the two shared 16-bit values (`d`, `dmin`): `8 * 16 + 12 + 2 + 2 = 144`; 210 of Q6_K is `128 + 64 + 16 + 2`. Those are the constants behind the bits-per-weight column, and they are literally `sizeof` from the reference header.
 
 ### Lesson 2 · The 6-bit scale packing, unpacked on paper before it is unpacked in code
 
@@ -138,7 +138,7 @@ fn get_scale_min_k4(j: usize, q: &[u8; 12]) -> (u8, u8) {
 
 ### Lesson 3 · Q6_K and the high-bit planes: 6.5625 bits per weight and why anybody pays it
 
-Q6_K is 210 bytes for 256 weights - 6.5625 bits, a quarter of a bit short of Q8_0's 8.5 for a third of the size. Its field order is different from the Q4_K/Q5_K pair, and the difference is a deliberate design choice rather than an accident of history:
+Q6_K is 210 bytes for 256 weights - 6.5625 bits, about 1.94 bits (23 per cent) below Q8_0's 8.5, and about 77 per cent of Q8_0's 272 bytes for the same 256 weights. Its field order is different from the Q4_K/Q5_K pair, and the difference is a deliberate design choice rather than an accident of history:
 
 ```text
 ql      u8[128]     low 4 bits of every weight

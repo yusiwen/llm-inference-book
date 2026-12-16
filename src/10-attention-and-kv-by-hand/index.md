@@ -9,7 +9,7 @@
 
 Attention lets every token look at the tokens before it and mix their values into its own representation. Naively that means recomputing the keys and values of the whole prefix at every step, which is quadratic work per token. The **KV cache** (key-value cache) removes that: keys and values are computed once, stored, and read back. **GQA** (grouped-query attention) then reuses one key/value head across several query heads, which is what makes the cache small enough to hold. The whole chapter is one idea applied twice: prefill fills the cache, decode reads it, and both must agree exactly.
 
-The sizes are worth having in front of you before the definitions, because they are what the rest of the book optimises. On this model, at a 1,024-token prefix, one layer's attention for one token - fourteen heads, no SIMD, f32 - takes **212 microseconds**, and **11 per cent** of that is the softmax; the rest is two matrix multiplies. Rebuilding the keys and values for that prefix instead of reading them takes **105 milliseconds**, which is 500 times the whole attention step. A four-thousand-token context costs **96 MiB** of cache across the model's 24 layers, and at eight thousand it is **192 MiB**, two fifths of the weights - because a cell is a fixed number of f32 words, so storing f16 values does not make the cache smaller, only cheaper to read. Packed to q8_0 the same four-thousand-token cache is 25.5 MiB.
+The sizes are worth having in front of you before the definitions, because they are what the rest of the book optimises. On this model, at a 1,024-token prefix, one layer's attention for one token - fourteen heads, no SIMD, f32 - takes **218 microseconds**, and **13 per cent** of that is the softmax; the rest is two matrix multiplies. Rebuilding the keys and values for that prefix instead of reading them takes **110.3 milliseconds**, which is 506 times the whole attention step. A four-thousand-token context costs **96 MiB** of cache across the model's 24 layers, and at eight thousand it is **192 MiB**, two fifths of the weights - because a cell is a fixed number of f32 words, so storing f16 values does not make the cache smaller, only cheaper to read. Packed to q8_0 the same four-thousand-token cache is 25.5 MiB.
 
 ## What you'll be able to do
 
@@ -46,7 +46,7 @@ $d$ is the head dimension - 64 here - and the scale is not decoration: a dot of 
 
 <figure class="book-figure">{{#include ../figures/10-attention-shapes.svg}}</figure>
 
-*Figure 10.1 - one head's decode step. The query is one row of 64; the keys and values are the whole cached prefix, 1,024 rows each; the output is one row of 64. The half of the score matrix that a causal model never computes is drawn as the half it is.*
+*Figure 10.1 - one head's decode step. The query is one row of 64; the keys and values are the whole cached prefix, 1,024 rows each, and a decode query sees all 1,024 keys - there is no upper triangle to mask. The separate inset shows the causal mask as it applies to prefill: an L x L lower triangle; at L = 1,024 that is 524,800 of 1,048,576 pairs.*
 
 The function that computes it is one signature, and the signature is the shape contract:
 
@@ -138,7 +138,7 @@ propagate into every layer above them. The subtraction costs one pass and one re
 measurement that says the pass is not optional: the same weights that look harmless at the front of the network
 are not harmless in the middle of it.
 
-What the numbers *do* say is where the time goes. The softmax over a 1,024-wide row, measured alone, is 24 microseconds for fourteen heads; the step it belongs to is 212. So the exponent is **11 per cent** of a decode step, and the two matmuls are the other 89 per cent. Compare that with Chapter 9, where the softmax was 95 per cent of the *pointwise* work at 4,096 tokens: both statements are true, because "the pointwise work" and "the step" are different denominators. The chapter that measures has to say which one it means.
+What the numbers *do* say is where the time goes. The softmax over a 1,024-wide row, measured alone, is 27.7 microseconds for fourteen heads; the step it belongs to is 218. So the exponent is **13 per cent** of a decode step, and the two matmuls are the other 87 per cent. Compare that with Chapter 9, where the softmax was 95 per cent of the *pointwise* work at 4,096 tokens: both statements are true, because "the pointwise work" and "the step" are different denominators. The chapter that measures has to say which one it means.
 
 ### Lesson 2 · Causal masking at prefill, and the off-by-one that survives every test that does not compare logits
 
@@ -352,7 +352,7 @@ Ok(())
 
 Heads are the unit of work because they are independent: each worker owns a head range and a private score buffer, so the result is bit-identical to the single-threaded order because there is no cross-head reduction to reorder. That is why a thread pool can be bolted on here without moving a single number - and why Chapter 8 could claim a thread speedup without a tolerance.
 
-The measurement that separates them is the next table read the other way: one decode step at a 1,024-token prefix costs 212 microseconds, one at 512 costs 106, one at 256 costs 53. **The step is linear in the prefix**, which is what a reduction over cached rows should be - and because a run to $L$ tokens performs $L$ such steps with the average prefix at $L/2$, the run is quadratic in total. This is the honest form of "attention is quadratic": no single step is, and the sequence of steps is.
+The measurement that separates them is the next table read the other way: one decode step at a 1,024-token prefix costs 218 microseconds, one at 512 costs 108, one at 256 costs 53.3. **The step is linear in the prefix**, which is what a reduction over cached rows should be - and because a run to $L$ tokens performs $L$ such steps with the average prefix at $L/2$, the run is quadratic in total. This is the honest form of "attention is quadratic": no single step is, and the sequence of steps is.
 
 <!-- facts: attn.decode-step -->
 | Cached prefix | One decode step | Per 100 tokens of prefix | Softmax share of the step |
@@ -364,7 +364,7 @@ The measurement that separates them is the next table read the other way: one de
 | 1,024 | 218.0 (2.0x the previous row) | 21 | 13 |
 <!-- /facts -->
 
-The softmax column is the one to keep. Its share of the step **falls** as the prefix grows - most of a step at 128 tokens, 11 per cent at 1,024 - because the exponential is linear in the row while the two matmuls are linear in the row for every element. At small prefixes the softmax dominates a step; at long ones the multiplies do. A chapter that optimised the softmax and stopped would have optimised the part that stops mattering.
+The softmax column is the one to keep. Its share of the step **falls** as the prefix grows - most of a step at 128 tokens, 13 per cent at 1,024 - because the exponential is linear in the row while the two matmuls are linear in the row for every element. At small prefixes the softmax dominates a step; at long ones the multiplies do. A chapter that optimised the softmax and stopped would have optimised the part that stops mattering.
 
 Two consequences the rest of the book depends on. First, prefill and decode want different kernels - one compute-bound, one bandwidth-bound - which is why Chapter 8's matrix/vector split is not a detail but the shape of the whole engine. Second, the arithmetic intensity of decode is about one multiply-accumulate per byte moved, so the per-token cost is set by memory rather than by the multiplier: the same reason Chapter 1's ceiling was bandwidth and Chapter 6's quantisation was worth 5.5x.
 
@@ -506,7 +506,7 @@ If you are reading this to decide whether to switch it on: switch it on for memo
 | Attend over the cached prefix | 218 us | the same bytes | 506x cheaper than recomputing |
 <!-- /facts -->
 
-105 milliseconds to rebuild a 1,024-token prefix against 64 microseconds to read it back, and 212 microseconds to do the entire attention step over it. The cache is worth 500x on this model at this length, and the ratio grows with the prefix because the rebuild is quadratic while the read is linear. That is also the honest cost of the correctness gate: the naive oracle costs 105 milliseconds per step if you run it on every token, so the oracle is a test and not a mode. Run it on a short prompt, compare the cache path against it, and measure performance with the cache alone.
+110.3 milliseconds to rebuild a 1,024-token prefix against 64 microseconds to read it back, and 218 microseconds to do the entire attention step over it. The cache is worth 506x on this model at this length, and the ratio grows with the prefix because the rebuild is quadratic while the read is linear. That is also the honest cost of the correctness gate: the naive oracle costs 110.3 milliseconds per step if you run it on every token, so the oracle is a test and not a mode. Run it on a short prompt, compare the cache path against it, and measure performance with the cache alone.
 
 ## Cache arithmetic for one model
 
@@ -560,8 +560,8 @@ Deliberately break the mask in your own code and observe which test catches it. 
 
 ## Backfill
 
-- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - Ch 9's ledger showed softmax dominates the pointwise ops; here one layer's attention for one token at a 1,024-token prefix is 212 microseconds: the softmax is 24 microseconds (11 per cent), the two matmuls are the other 89 per cent, and the cache reads plus longer prefixes are the memory-side work later device chapters attack (Ch 22-25).
+- [x] Question 1: Where does the time go? (compute-bound or bandwidth-bound, and how do I tell?) - Ch 9's ledger showed softmax dominates the pointwise ops; here one layer's attention for one token at a 1,024-token prefix is 218 microseconds: the softmax is 27.7 microseconds (13 per cent), the two matmuls are the other 87 per cent, and the cache reads plus longer prefixes are the memory-side work later device chapters attack (Ch 22-25).
 - [x] Question 2: Why are the weights bytes instead of floats? (what quantization buys and costs) - Attention sums over cached bytes and projection weights: Q8_0/Q4_0 blocks from Part 2 feed the projections, and the KV cache's stored format is the quantization decision at this layer - Chapter 18 compares f16 and packed 8-bit by bytes read per decode step on the same 96.0 MiB region at 4,096 tokens that this chapter sizes.
 - [x] Question 3: Where does the boundary between the engine and the device live? (graph, backend seam, dispatch) - Positions are data passed to the kernel rather than part of the graph's structure, and the cache layout plus mask are the contract a backend inherits; Chapter 16 assigns attention ops to a backend, and Chapter 25 implements the CUDA attention and KV kernels against this layout. The mask comment records why a padded batch can change a token's result when a kernel assumes one sequence.
-- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is prefill/decode agreement against naive recomputation and the mask tests that say which off-by-one they catch; measurement is the 212-microsecond step and the cache-versus-rebuild comparison in Lesson 4, which is what makes the cache worth its memory. Chapters 27-28 generalise the gate and the timing protocol.
+- [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is prefill/decode agreement against naive recomputation and the mask tests that say which off-by-one they catch; measurement is the 218-microsecond step and the cache-versus-rebuild comparison in Lesson 4, which is what makes the cache worth its memory. Chapters 27-28 generalise the gate and the timing protocol.
 

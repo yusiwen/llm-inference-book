@@ -89,7 +89,7 @@ Nine bytes of state and a `Drop` (the next lines) that calls `release_registrati
 
 ### Lesson 2 · Allocation, pooling and release
 
-A decode loop asks for the same shapes over and over: an activation of `n_embd` floats, a KV row, a logits vector. Allocating and freeing those per token would spend the budget in `cudaMalloc`, so the pool recycles - and the first surprise is how strict the recycling key is.
+Three kinds of device allocation have to outlive an op. Activations go through the graph allocator of Chapter 17, which rounds requests to size classes and recycles buffers inside one backend pool. Weights are different: they are loaded once, named, possibly shared by two models, and may still be read by a captured graph after a model is dropped. That is what `DeviceAlloc` records - the ledger entry for one model-scoped device allocation - and its recycling key is strict about identity.
 
 <!-- code: src/cuda.rs::DeviceAlloc@e844591 -->
 ```rust
@@ -108,7 +108,7 @@ struct DeviceAlloc {
 
 Four fields, and each one is a bug that was fixed:
 
-- **`size`** - the pool recycles *exact byte lengths*, not size classes. A request for 4,096 bytes cannot be served by a 4,352-byte buffer, because a kernel that reads 4,096 floats and a kernel that reads 4,352 are the same kernel with a different length argument, and a silent mismatch is a wrong answer rather than a slow one.
+- **`size`** - the byte length this weight buffer serves, part of the identity of the allocation. Unlike the activation allocator's size classes (Chapter 17), the weight ledger reuses an allocation only for the same `name + size + fingerprint` registration; a request for a different weight cannot be served by this buffer, because the bytes are a model tensor, not a scratch value.
 - **`owners`** - a `Vec`, not a flag, because two models can legitimately share one weight buffer (same name, same size, same fingerprint). The second registration is appended rather than the buffer duplicated.
 - **`retired`** - a registration released this buffer while a captured CUDA graph was still live. Freeing it then would leave the graph pointing at returned memory, so the bytes stay resident until `reap_retired` runs.
 
@@ -123,7 +123,7 @@ pub enum ReleaseOutcome {
 
 `Retained` is a refusal with a reason attached - "I did not free your 33 MB because 2 captures still hold it" - and it is what the negative test asserts. A backend that returned `()` here would have to log the distinction and hope somebody read the log.
 
-**The pool never frees.** That is by design and it is worth saying plainly: the free list grows to the high-water mark of a workload and stays there, because a decode loop's peak is stable and a `cudaFree` in the middle of one is a synchronisation point. The bytes are accounted, they are returned to the *pool*, and the pool's peak is the number Chapter 17's liveness analysis is trying to predict.
+**Weights are freed when their last registration goes, not when one `Drop` runs.** `release_registration` removes the registration id from `owners`; when `owners` is empty and no captured graph holds the buffer (`captures == 0`), it removes the entry and calls `cudaFree` through the `Freed` outcome. If a capture is live, it marks the entry `retired` and returns `Retained`; `reap_retired` frees retired entries after the captures are dropped. The activation pool is the other mechanism: `GraphAllocator` (Chapter 17) asks the backend for a size class and returns the id to the free list on reuse, and a backend frees its pool at teardown. Mixing the two up would leave weights `cudaFree`'d under a captured graph, or activations sized in exact bytes instead of classes.
 
 ### Lesson 3 · Errors as results
 
@@ -242,10 +242,10 @@ Three requirements are being traded against each other, and it is worth naming t
 | Link style | Needs at build time | Needs at run time | Fails how |
 |---|---|---|---|
 | dynamic `libcudart.so` | toolkit + headers | the toolkit's runtime library | **at load**: won't start without it |
-| static cudart (this build) | toolkit + headers | only the driver | **at first call**, if the driver is missing |
+| static cudart (the seam probe's nvcc build) | toolkit + headers | only the driver | **at first call**, if the driver is missing |
 | `dlopen` by name | nothing | only the driver | **at first call**, with a message you wrote |
 
-minfer lands on the second for the kernels and the third for the driver, which is why `src/cuda/ffi_runtime.rs` declares `dlopen` in its `extern "C"` block at all - and why a build without the CUDA feature still compiles on a machine that has no CUDA: nothing links against it until something asks for it.
+`minfer` can take either link style, and its default is not the static one: a plain build has no CUDA feature and links neither; `--features cuda` links `libcudart.so` dynamically; and `--features cuda_static` selects the static archive. The driver is always the third row: both `cudart` variants resolve `libcuda.so.1` lazily through `dlopen` in `src/cuda/ffi_runtime.rs` - and a build without the CUDA feature still compiles on a machine that has no CUDA: nothing links against it until something asks for it. The `ldd` in `facts/cuda-seam.json` is the `nvcc`-built `seam.cu` probe, which takes nvcc's static cudart default.
 
 The trade is not free. A load-time failure is the *better* failure: the deployment process dies immediately, with the missing soname in the message, instead of a request failing an hour later on a host whose driver is one major version too old. The book's requirement is not "pick static" - it is **know which one you picked**, and the way you know is `ldd`:
 
@@ -253,7 +253,7 @@ The trade is not free. A load-time failure is the *better* failure: the deployme
 ldd target/release/minfer | grep -i cuda
 ```
 
-If that prints nothing, your binary has taken this chapter's route, with this chapter's trade.
+If that prints `libcudart.so`, you are on the default shared link; if it prints nothing, you built with `cuda_static` (or without `cuda` at all - check the build command). Either way the point is to know which one you picked.
 
 ## Seam checklist
 
@@ -265,7 +265,7 @@ The table the chapter asks you to fill in, filled in for the engine this book re
 | ownership | free on drop | a live capture reads freed memory | model-scoped registration with a ledger | ✅ `CudaModelRegistration`, `ReleaseOutcome::Retained` |
 | error handling | ignore the code, or check it late | errors blamed on the wrong kernel | name the failure where it is made; one op-level `Err` | ✅ `minfer_launch_ok` + `execute_node` |
 | waits | `cudaStreamSynchronize` | a wedged device hangs the process | bound it, and make giving up a first-class outcome | ⚠️ unbounded today - the improvement this chapter asks for |
-| linking | whatever the default did | a deployment missing a soname | know it, and check with `ldd` | ✅ static cudart + `dlopen` for the driver |
+| linking | whatever the default did | a deployment missing a soname | know it, and check with `ldd` | `cuda` default is shared; `cuda_static` is static; driver is `dlopen` |
 
 ## Project
 

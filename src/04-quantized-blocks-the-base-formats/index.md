@@ -193,7 +193,7 @@ GgmlType::Q5_0 => {
 `qh` is read **before** the loop and indexed by `j`, so the high bit for weight `j` is bit `j` of a 32-bit word the block carries separately from its sixteen nibble bytes. The reconstruction is `(lo | (hi << 4)) - 16`: five bits, centred, range -16..15 where Q4_0 had -8..7. Q5_1 is the same with `+ m` in place of `- 16` - which is the whole difference between a format with a minimum and one without.
 
 
-Read the shift arithmetic carefully, because both lines look wrong at first. `(qh >> j) << 4 & 0x10` moves bit `j` of `qh` into position 4, which is where the fifth bit of a nibble belongs. `(qh >> (j + 12)) & 0x10` takes bit `j + 16` and leaves it *in* position 4 - no shift left, because the 16 has to be subtracted back out. The asymmetry between the two lines is the whole trick, and it exists because 32 bits have to address two sets of 16 nibbles living in the same 16 bytes.
+Read the bit extraction carefully, because the source looks almost too simple. `let hi = (qh >> j) & 1` takes bit `j` of the 32-bit `qh` word, `hi << 4` moves it into position 4 - where the fifth bit of the nibble belongs - and `(lo | (hi << 4)) - 16` recombines the five bits and applies the centred bias. The same `qh >> j` covers all 32 weights because `qh` was read before the loop: the low nibbles come from the first 16 bytes' low halves and the high nibbles from their high halves, and the 32-bit word addresses both sets.
 
 The bias is 16 rather than 8, because `q` now ranges over 0 to 31: the range is `-16d` to `+15d`. Q5_1 replaces the bias with an `m` field, exactly as Q4_1 does with Q4_0, giving 24 bytes and 6.0 bits per weight.
 
@@ -209,7 +209,7 @@ The bias is 16 rather than 8, because `q` now ranges over 0 to 31: the range is 
 | Q8_0 | 8.50 | 0.51% | 0.00129 | 0.06x of Q4_0 |
 <!-- /facts -->
 
-Two things in that table are worth internalizing. Q5_0's relative error is **4.15 per cent against Q4_0's 7.98** - almost exactly half, from one bit and 22 per cent more bytes. And the ordering Q4_0 > Q4_1 > Q5_0 > Q5_1 > Q8_0 is not an accident of this sample: an affine format (with the `m` offset) beats its symmetric twin at the same bit width, because it does not have to represent zero as an exact multiple of the step.
+Two things in that table are worth internalizing. Q5_0's relative error is **4.15 per cent against Q4_0's 7.98** - almost exactly half, from one bit and 22 per cent more bytes. And the ordering Q4_0 > Q4_1 > Q5_0 > Q5_1 > Q8_0 is not an accident of this sample, but it is not an iso-bit-width comparison: each affine format (with the `m` offset) beats its symmetric twin while paying 0.5 bit per weight for the second scale - Q4_1 is 5.00 bits against Q4_0's 4.50, and Q5_1 is 6.00 against Q5_0's 5.50 - because it avoids representing zero as an exact multiple of the step. The win is accuracy bought with bits, not a free lunch at the same width.
 
 That is also the honest answer to "why not just use Q5 everywhere". You can: it costs 22/18 = 1.22 times the file, which in this 0.5B model is 0.43 GB becoming 0.52 GB - at some sizes the difference between fitting beside a 4k context and not. The five formats exist because the trade is real at every point along it.
 

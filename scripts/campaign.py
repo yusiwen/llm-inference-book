@@ -10,6 +10,10 @@ The third of those is the interesting one. The campaign states its own house rul
 measuring* - and a rule that is stated is not a rule that is followed, so the artifact counts it.
 
     python3 scripts/campaign.py --repo ../minfer --out facts/campaign.json
+    python3 scripts/campaign.py --repo ../minfer --rev e844591 --out facts/campaign.json
+
+`--rev` reads the step records at that git revision instead of the working tree, so a pinned baseline can be
+re-derived without checking the engine repository out.
 """
 
 import argparse
@@ -36,30 +40,53 @@ DATE_RE = re.compile(r"\*\*Date\*\*:\s*(\d{4}-\d{2}(?:-\d{2})?)")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="../minfer")
+    ap.add_argument("--rev", default=None, help="read docs/cuda_optimization_steps at this git revision")
     ap.add_argument("--out", default="facts/campaign.json")
     args = ap.parse_args()
 
-    steps = pathlib.Path(args.repo).resolve() / "docs" / "cuda_optimization_steps"
-    if not steps.is_dir():
-        sys.exit(f"no step records at {steps}")
-
-    files = [f for f in sorted(steps.glob("*.md")) if f.stem not in ("index", "STYLE")]
-    if not files:
-        sys.exit(f"no step records found in {steps}")
+    repo = pathlib.Path(args.repo).resolve()
+    steps = repo / "docs" / "cuda_optimization_steps"
+    if args.rev:
+        listing = subprocess.run(
+            ["git", "-C", str(repo), "ls-tree", "--name-only", args.rev, "docs/cuda_optimization_steps/"],
+            capture_output=True, text=True,
+        )
+        if listing.returncode != 0:
+            sys.exit(f"cannot list step records at {args.rev}: {listing.stderr.strip()}")
+        entries = []
+        for name in sorted(listing.stdout.splitlines()):
+            if not name.endswith(".md"):
+                continue
+            stem = pathlib.Path(name).stem
+            if stem in ("index", "STYLE"):
+                continue
+            shown = subprocess.run(["git", "-C", str(repo), "show", f"{args.rev}:{name}"],
+                                   capture_output=True, text=True, check=True)
+            entries.append((stem, shown.stdout))
+        source_rev = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=7", args.rev],
+                                    capture_output=True, text=True, check=True).stdout.strip()
+    else:
+        if not steps.is_dir():
+            sys.exit(f"no step records at {steps}")
+        files = [f for f in sorted(steps.glob("*.md")) if f.stem not in ("index", "STYLE")]
+        entries = [(f.stem, f.read_text()) for f in files]
+        source_rev = subprocess.run(["git", "-C", str(steps), "rev-parse", "--short", "HEAD"],
+                                    capture_output=True, text=True).stdout.strip()
+    if not entries:
+        sys.exit(f"no step records found in {args.rev or steps}")
 
     verdicts = collections.Counter()
     unmarked = []
     rows, bar_count, verify_count, result_count = [], 0, 0, 0
     dates = []
-    for f in files:
-        text = f.read_text()
+    for stem, text in entries:
         title = next((ln for ln in text.splitlines() if ln.startswith("# ")), "")
         m = VERDICT_RE.search(title)
         verdict = m.group(1) if m else None
         if verdict:
             verdicts[verdict] += 1
         else:
-            unmarked.append(f.stem)
+            unmarked.append(stem)
         has_bar = bool(BAR_RE.search(text))
         has_verify = bool(VERIFY_RE.search(text))
         has_result = bool(RESULT_RE.search(text))
@@ -69,17 +96,16 @@ def main():
         d = DATE_RE.search(text)
         if d:
             dates.append(d.group(1))
-        rows.append({"doc": f.stem, "verdict": verdict, "bar": has_bar, "verification": has_verify,
+        rows.append({"doc": stem, "verdict": verdict, "bar": has_bar, "verification": has_verify,
                      "result_block": has_result, "lines": len(text.splitlines())})
 
-    total = len(files)
+    total = len(entries)
     landed = verdicts.get("LANDED", 0)
     reverted = verdicts.get("REVERTED", 0) + verdicts.get("REVERTED / MEAS-ONLY", 0)
     doc = {
         "artifact": "campaign",
         "source": f"{args.repo}/docs/cuda_optimization_steps",
-        "source_rev": subprocess.run(["git", "-C", steps, "rev-parse", "--short", "HEAD"],
-                                     capture_output=True, text=True).stdout.strip(),
+        "source_rev": source_rev,
         "steps": total,
         "verdicts": dict(sorted(verdicts.items(), key=lambda kv: -kv[1])),
         "unmarked": len(unmarked),

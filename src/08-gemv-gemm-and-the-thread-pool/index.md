@@ -79,7 +79,7 @@ multiply-adds  = od x id x nt
 
 For one token the ratio of arithmetic to weight traffic is `od*id / (od*id/32*18)` = **32/18 = 1.78 MAC per byte**, with no `od` or `id` in it at all. Batch `nt` tokens through the same pass and the intensity becomes `1.78 * nt` - the weight bytes are amortised, which is the entire idea behind GEMM.
 
-Whether amortising them is worth anything depends on the machine, and the comparison has a name: the **ridge point**, the arithmetic rate the machine can sustain divided by the bandwidth it can sustain. Above the ridge, more arithmetic per byte is free and batching wins; below it, the pass is bandwidth-bound and the arithmetic you add is what you pay for.
+Whether amortising them is worth anything depends on the machine, and the comparison has a name: the **ridge point**, the arithmetic rate the machine can sustain divided by the bandwidth it can sustain. Below the ridge, the pass is bandwidth-bound and more arithmetic per byte is free until you reach the ridge, so batching wins; above it, the pass is compute-bound and the arithmetic you add is what you pay for.
 
 The table at the top of this chapter computes both sides from measurements, which is the only way the comparison means anything:
 

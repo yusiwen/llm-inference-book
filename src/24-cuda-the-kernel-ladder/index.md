@@ -2,7 +2,7 @@
 
 > - **Compute tier**: ⚠️ needs an NVIDIA GPU; every kernel here is a re-implementation you can run on rented time
 > - **Status**: written - seven kernels are compiled, checked against a host reference and timed on a GB10 by `scripts/ladder/ladder.cu`, including the q4_0 pair that carries a real model and the int8 MMA prefill rung; what is *not* here is attention (Chapter 25) or the campaign that chooses between these kernels under load (Chapter 26)
-> - **Build step S24**: Four kernels in order: elementwise, dequantize-and-gather, a tiled f16 GEMM using tensor-core fragments, and an integer matmul for prefill plus a matrix-vector path for decode.
+> - **Build step S24**: Four kernels in order: elementwise, dequantize-and-gather, a shared-tiled f16 GEMM plus the tensor-core fragment declarations the engine uses, and an integer matmul for prefill plus a matrix-vector path for decode.
 > - **Rule of this book**: Attention kernels are Chapter 25. This chapter is the matmul family, and the ladder is cumulative: each rung is written only after the previous one passes the identity gate.
 
 ## First, the gist
@@ -66,7 +66,7 @@ __global__ void silu_f32(float* y, int n) {
 ```
 <!-- /code -->
 
-Five lines and a transcendental: `expf` is not free, and yet the measured 1,114 us for 32 Mi floats is the same figure Chapter 22 got for a plain ReLU over the same buffer. **The arithmetic vanished into the memory time.** That is the whole lesson of the rung, and it recurs at every level: on this machine, a kernel that streams data is a bandwidth measurement with some instructions attached, and the instructions only start to matter once you have removed the streaming.
+That `silu_f32` kernel is the engine's gated-activation kernel, not the rung this ladder instruments. The rung actually measured here is plain ReLU - `facts/ladder.json` calls it `eltwise_relu`, and `scripts/ladder/ladder.cu` runs `k_relu` - at **1,114 us** for 32 Mi floats, within 3 per cent of Chapter 22's 1,084 us for the same buffer. **The arithmetic vanished into the memory time.** That is the whole lesson of the rung, and it recurs at every level: on this machine, a kernel that streams data is a bandwidth measurement with some instructions attached, and the instructions only start to matter once you have removed the streaming.
 
 A **gather** is the same shape with an indirection. The embedding lookup copies `n_rows` rows out of a table the size of the vocabulary:
 
@@ -80,7 +80,7 @@ That 4 us is why nobody optimises the embedding lookup, and why it is the first 
 
 ### Lesson 2 · Dequantize inside the multiply
 
-A quantized model's weights are bytes, and the temptation is to make them floats once, in a dequantisation pass, and then run an ordinary GEMM. Every serious engine refuses, and the reason is arithmetic rather than taste: a 4096 x 4096 weight matrix is 64 MiB as f16 and 9 MiB as q4_0, so materialising it costs seven times the memory traffic *before* the multiply starts, and on a decode step the multiply is already the memory bottleneck. **The dequantisation has to happen inside the multiply, on the value as it is used, and never be written anywhere.**
+a quantized model's weights are bytes, and the temptation is to make them floats once, in a dequantisation pass, and then run an ordinary GEMM. Every serious engine refuses, and the reason is arithmetic rather than taste: a 4096 x 4096 weight matrix is 32 MiB as f16 (64 MiB as f32, which is what a materialised f32 copy is) and 9 MiB as q4_0, so materialising a float copy costs about seven times the memory traffic *before* the multiply starts (and still 3.6x if the copy is f16), and on a decode step the multiply is already the memory bottleneck.
 
 The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus one f16 scale, so two values share a byte and the low nibble of one is the high nibble of the other. Doing that per value would be eight shifts and masks per four values; doing it four bytes at a time is one mask. This is the decode kernel's inner loop (`mmvq`, the matrix-vector family that returns in Lesson 5):
 
@@ -172,9 +172,9 @@ The cost is that the operands have to be in a **fragment**: an opaque, architect
 
 Three facts in three lines. The template arguments are the *instruction shape* (16 x 16 x 16) and the layouts: A is stored row-major, B column-major - "NT" in the kernel's name - so the fragment loads match how the matrix is already laid out and the shared-memory staging does not have to transpose. And the accumulator is `float` while the inputs are `__half`: the instruction multiplies halves and accumulates in f32, which is why a tensor-core GEMM is more accurate than an f16 GEMM would be in principle.
 
-The arrays are the second fact: `fa[4]`, `fb[2]`, `fc[2][ODC]` - the kernel keeps several fragments live per warp so that consecutive `mma_sync`s have their operands already loaded, and the register pressure that creates is what `__launch_bounds__` is trading against. **This is what a warp-level matrix instruction buys and demands**: one instruction for 8,192 multiply-accumulates, in exchange for giving up control over where the operands live.
+The arrays are the second fact: `fa[4]`, `fb[2]`, `fc[2][ODC]` - the kernel keeps several fragments live per warp so that consecutive `mma_sync`s have their operands already loaded, and the register pressure that creates is what `__launch_bounds__` is trading against. **This is what a warp-level matrix instruction buys and demands**: one instruction for 4,096 multiply-accumulates (8,192 FLOPs), in exchange for giving up control over where the operands live.
 
-The measured rung: **2,291 GFLOP/s** on a 512-cubed problem, from a kernel that spends most of its time loading. A properly blocked tensor-core GEMM on this part reaches an order of magnitude more, because at 512 cubed there is not enough work to hide anything - the same lesson as Lesson 3, one rung up.
+One rung down, the measured `gemm_tiled` result was **2,291 GFLOP/s** on a 512-cubed problem, from a scalar shared-tiled f16 kernel that spends most of its time loading. A properly blocked tensor-core GEMM on this part reaches an order of magnitude more, because at 512 cubed there is not enough work to hide anything - the same lesson as Lesson 3, one rung up. This chapter quotes the engine's fragment declarations but its instrument does not time an f16 tensor-core GEMM; the tensor-core rung it does measure is the int8 MMA in Lesson 5 (4,896.7 GFLOP/s).
 
 ### Lesson 5 · The integer matmul, and the small-M problem
 
