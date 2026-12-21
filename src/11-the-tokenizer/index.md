@@ -250,6 +250,11 @@ library's design; its source is not vendored here, so what this book measures is
 mechanism). A tokenizer whose per-piece cost is linear-ish keeps up with unbroken input; this chapter's
 twenty-line loop does not need to, because nothing in the fixture set reaches it.
 
+The loop is the engine's production path, not only this instrument's illustration of one: its cost in Rust is
+[minfer#1092](https://github.com/yusiwen/minfer/issues/1092), which carries the same sweep measured on the
+engine, and [this book's issue 13](https://github.com/yusiwen/llm-inference-book/issues/13) is the
+re-measurement this page owes when that ticket lands.
+
 A third mitigation in production tokenizers is a cache: a fragment's ids kept from the first time it was
 seen, so a word that recurs costs a lookup. This instrument has none, and the table above is evidence for
 the algorithm only - do not read the reference column as evidence of a cache, because the sweep measures a
