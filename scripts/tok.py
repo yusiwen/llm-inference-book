@@ -18,14 +18,24 @@ Byte-level encoding matters before either: every byte of the pre-tokenized piece
 character (`!` stays `!`, a space becomes `\u0120`, and so on), because the file's vocabulary is a list of
 strings and a byte value like 0x0A has no printable form of its own.
 
+Two further outputs are measured, not read out of the file:
+
+  * the byte map (which of the 256 byte values is its own printable mark, and where those marks sit in the
+    id space), because it is the one table a vocabulary dump makes a reader ask about;
+  * `--time`: what the loop costs. A seeded corpus of 100,000 characters is encoded by this instrument and,
+    with `--ref`, by the model family's own `tokenizer.json` through HuggingFace `tokenizers`, and one long
+    unbroken piece is swept in length - the piece is where the O(n^2) scan of `bpe` would show.
+
 Usage:
     python3 scripts/tok.py FILE [--out facts/tokenizer.json] [--fixtures]
+    python3 scripts/tok.py FILE --time [--ref tokenizer.json] [--out facts/tok-time.json]
 
 `--fixtures` prints one line per fixture string (the escape form, the ids, the decoded text) and is what a
 reader runs when a fixture in their own engine disagrees with the table in the chapter.
 
 Requires the `regex` module for `\\p{L}` / `\\p{N}`: Python's built-in `re` has no Unicode property classes.
-Everything else is the standard library - the GGUF is parsed here, so no third-party GGUF reader is involved.
+`--ref` additionally needs `tokenizers`; everything else is the standard library - the GGUF is parsed here,
+so no third-party GGUF reader is involved.
 """
 
 import argparse
@@ -34,7 +44,10 @@ import importlib.util
 import json
 import pathlib
 import platform
+import random
+import statistics
 import sys
+import time
 
 import unicodedata
 
@@ -296,6 +309,179 @@ def holdback(tok):
     return {"text": "none", "ids": [], "rows": [], "splits": False}
 
 
+# The timing corpus: a fixed word list and a fixed seed, so the same bytes are encoded on every machine
+# without shipping a text file - and the corpus is not a claim about anyone's prose.
+CORPUS_WORDS = (
+    "the of and to in a is that for it was on with as be at by this had not are but from or have an they "
+    "which one you were her all she there would their we him been has when who will more no if out so said "
+    "what up its about into than them can only other new some could time these two may then do first any my "
+    "now such like our over man me even most made after also did many before must through back years where "
+    "much your way well down should because each just those people mr how too little state good very make "
+    "world still own see men work long get here between both life being under never day same another know "
+    "while last might us great old year off come since against go came right used take three"
+).split()
+CORPUS_SEED = 20261221
+CORPUS_CHARS = 100_000
+# The unbroken pieces the sweep lengthens: a letter run is one piece under the `qwen2` rule, so the merge loop
+# sees all of it - which is where a rescanning loop and a heap diverge.
+SWEEP_CHARS = (64, 128, 256, 512, 1024, 2048)
+
+
+def byte_map(tok):
+    """The GPT-2 byte map counted, and where the file keeps those marks as ids.
+
+    The map itself is fixed - the same twenty lines since GPT-2 - so its counts are arithmetic on it. Whether
+    the file carries all of the marks as entries, and where they sit, is read out of the vocabulary: a
+    byte-level vocabulary that skipped one of them would have no way to encode that byte.
+    """
+    marks = BYTE_TO_CHAR
+    identity = sum(1 for b, c in marks.items() if ord(c) == b)
+    samples = []
+    for b in (0x20, 0x0A, 0xE4):
+        c = marks[b]
+        samples.append({"byte": b, "mark": c, "codepoint": f"U+{ord(c):04X}", "identity": ord(c) == b})
+    ids = sorted(tok["vocab"][c] for c in marks.values() if c in tok["vocab"])
+    first_merge = (ids[-1] + 1) if ids else None
+    merges, n_special, tokens = len(tok["merges"]), len(special_tokens(tok)), len(tok["tokens"])
+    in_byte_order = tok["tokens"][:len(marks)] == [marks[b] for b in range(len(marks))]
+    # The reserved slots the writer never filled are their own block: they are ids in the file (so a count
+    # has to include them) but they are not specials, which is the distinction Lesson 4 draws.
+    unused = [i for i, t in enumerate(tok["types"]) if t == 5]
+    special_ids = [i for i, t in enumerate(tok["types"]) if t in (2, 3, 4)]
+    tail = (first_merge + merges) if first_merge is not None else None
+    return {
+        "bytes": len(marks),
+        "identity": identity,
+        "shifted": len(marks) - identity,
+        "samples": samples,
+        "byte_ids": len(ids),
+        "byte_ids_first": ids[0] if ids else None,
+        "byte_ids_last": ids[-1] if ids else None,
+        "byte_ids_are_0_to_255": ids == list(range(len(marks))),
+        "byte_ids_in_byte_order": in_byte_order,
+        "first_merge_id": first_merge,
+        "merge_ids_last": (first_merge + merges - 1) if first_merge is not None else None,
+        "special_ids_first": tail,
+        "special_ids_last": (tail + n_special - 1) if tail is not None else None,
+        "specials_are_contiguous": special_ids == list(range(tail, tail + n_special)) if tail is not None else False,
+        "unused_ids_first": (tail + n_special) if tail is not None else None,
+        "unused_ids_last": tokens - 1,
+        "unused_are_contiguous": unused == list(range(tail + n_special, tokens)) if tail is not None else False,
+        "merges": merges,
+        "n_special": n_special,
+        "n_unused": len(unused),
+        "tokens": tokens,
+        "closure": (tail + n_special + len(unused) == tokens) if tail is not None else False,
+    }
+
+
+def corpus(n_chars=CORPUS_CHARS, seed=CORPUS_SEED):
+    """A seeded stream of English words cut to `n_chars` characters. Returns the text."""
+    rng = random.Random(seed)
+    out, size = [], 0
+    while size < n_chars:
+        w = CORPUS_WORDS[rng.randrange(len(CORPUS_WORDS))]
+        out.append(w)
+        size += len(w) + 1
+    return " ".join(out)[:n_chars]
+
+
+def timed(fn, runs):
+    """`runs` timings of the same call, in milliseconds. No warm-up run is discarded, and every one is kept."""
+    ms = []
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        fn()
+        ms.append((time.perf_counter() - t0) * 1e3)
+    return {"runs": runs, "median_ms": statistics.median(ms), "min_ms": min(ms), "max_ms": max(ms)}
+
+
+def shorten(path):
+    """A path with the home directory shortened to `~`, so a recorded command can be published."""
+    shown = str(path)
+    home = str(pathlib.Path.home())
+    return ("~" + shown[len(home):]) if shown.startswith(home) else shown
+
+
+def invocation(model_path, extra="", out="facts/tokenizer.json"):
+    """The command as it was run, with the home directory shortened."""
+    return f"python3 scripts/tok.py {shorten(model_path)}{extra} --out {out}"
+
+
+def collect_time(path, ref_path=None):
+    """What the loop costs: a seeded corpus, one long piece swept in length, and the reference beside both.
+
+    The timed call is `encode` with no normalizer and no declared specials - the raw pass, the same one the
+    fixture table reports - so what is timed is the pre-tokenizer, the byte map, the merge loop and the
+    vocabulary lookup, and nothing else.
+    """
+    tok = load_vocab(path)
+    text = corpus()
+    pieces = pre_tokenize(text)
+    lengths = sorted(len(p) for p in pieces)
+    ids = encode(tok, text)
+    here = timed(lambda: encode(tok, text), 7)
+    here.update({"tokens": len(ids), "tokens_per_s": len(ids) / (here["median_ms"] / 1e3)})
+    long_piece = "a" * 200
+    out = {
+        "script": "scripts/tok.py",
+        "machine": f"{platform.machine()}, {platform.system()} {platform.release()}",
+        "compiler": f"python {platform.python_version()}, regex {regex.__version__}",
+        "invocation": invocation(
+            path,
+            f" --time{'' if not ref_path else ' --ref ' + shorten(ref_path)}",
+            out="facts/tok-time.json",
+        ),
+        "gguf": {"file": pathlib.Path(path).name,
+                 "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest()},
+        "corpus": {
+            "chars": len(text), "bytes": len(text.encode("utf-8")), "words": len(CORPUS_WORDS),
+            "seed": CORPUS_SEED,
+            "pieces": len(pieces),
+            "piece_chars_median": lengths[len(lengths) // 2],
+            "piece_chars_p90": lengths[int(len(lengths) * 0.9)],
+            "piece_chars_max": lengths[-1],
+            "tokens": len(ids),
+        },
+        "instrument": here,
+        "long_piece": {"chars": len(long_piece), "tokens": len(encode(tok, long_piece)),
+                       "instrument": timed(lambda: encode(tok, long_piece), 21)},
+        "long_sweep": [],
+    }
+    del long_piece
+    for n in SWEEP_CHARS:
+        s = "a" * n
+        out["long_sweep"].append({"chars": n, "tokens": len(encode(tok, s)),
+                                  "instrument": timed(lambda s=s: encode(tok, s), 3)})
+    if ref_path:
+        tokenizers = deps.need("tokenizers")
+        ref = tokenizers.Tokenizer.from_file(str(ref_path))
+        ref.no_padding()
+        ref.no_truncation()
+        ref_ids = ref.encode(text, add_special_tokens=False).ids
+        r = timed(lambda: ref.encode(text, add_special_tokens=False), 7)
+        r.update({"tokens": len(ref_ids), "tokens_per_s": len(ref_ids) / (r["median_ms"] / 1e3),
+                  "ids_agree_with_instrument": ref_ids == ids})
+        raw = open(ref_path, "rb").read()
+        out["reference"] = {
+            "tool": f"tokenizers {tokenizers.__version__}",
+            "source": "Qwen2.5-0.5B-Instruct tokenizer.json",
+            "file": pathlib.Path(ref_path).name,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            **r,
+        }
+        out["compiler"] += f", tokenizers {tokenizers.__version__}"
+        lp = "a" * 200
+        lp_ref = timed(lambda: ref.encode(lp, add_special_tokens=False), 21)
+        lp_ref["tokens"] = len(ref.encode(lp, add_special_tokens=False).ids)
+        out["long_piece"]["reference"] = lp_ref
+        out["long_piece"]["ids_agree"] = lp_ref["tokens"] == out["long_piece"]["tokens"]
+        for row in out["long_sweep"]:
+            s = "a" * row["chars"]
+            row["reference"] = timed(lambda s=s: ref.encode(s, add_special_tokens=False), 21)
+    return out
+
+
 # The fixture set: the awkward strings a tokenizer fails on, in the order the chapter's table lists them.
 # Every entry is (a short name, the text). Escapes are printed, never the raw control characters.
 FIXTURES = [
@@ -358,7 +544,7 @@ def collect(path):
         "script": "scripts/tok.py",
         "machine": f"{platform.machine()}, {platform.system()} {platform.release()}",
         "compiler": f"python {platform.python_version()}, regex {regex.__version__}",
-        "invocation": f"python3 scripts/tok.py ~/.cache/myfer/{pathlib.Path(path).name} --out facts/tokenizer.json",
+        "invocation": invocation(path),
         "gguf": {
             "file": pathlib.Path(path).name,
             "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(),
@@ -375,6 +561,7 @@ def collect(path):
             "n_unused": type_hist.get("5", 0),
         },
         "pre_pattern": QWEN2_PATTERN,
+        "byte_map": byte_map(tok),
         "fixtures": fixtures,
         "merge_trace": merge_trace(tok, " hello"),
         "holdback": holdback(tok),
@@ -395,9 +582,26 @@ def main():
     ap.add_argument("model", nargs="?", help="path to a .gguf file")
     ap.add_argument("--out", default=str(ROOT / "facts" / "tokenizer.json"))
     ap.add_argument("--fixtures", action="store_true")
+    ap.add_argument("--time", action="store_true",
+                    help="measure what the loop costs; writes facts/tok-time.json")
+    ap.add_argument("--ref", help="the model family's tokenizer.json, timed beside this instrument")
     args = ap.parse_args()
     if not args.model:
         ap.error("a .gguf file is required")
+    if args.time:
+        facts = collect_time(args.model, args.ref)
+        out = pathlib.Path(args.out if args.out != str(ROOT / "facts" / "tokenizer.json")
+                           else ROOT / "facts" / "tok-time.json")
+        out.write_text(json.dumps(facts, indent=1, ensure_ascii=True) + "\n")
+        shown = out.relative_to(ROOT) if out.is_absolute() else out
+        inst = facts["instrument"]
+        print(f"wrote {shown}: {facts['corpus']['chars']} chars, {facts['corpus']['pieces']} pieces, "
+              f"{inst['tokens']} tokens, median {inst['median_ms']:.1f} ms")
+        if "reference" in facts:
+            ref = facts["reference"]
+            print(f"reference {ref['tool']}: median {ref['median_ms']:.1f} ms, "
+                  f"ids agree: {ref['ids_agree_with_instrument']}")
+        return 0
     facts = collect(args.model)
     if args.fixtures:
         for f in facts["fixtures"]:

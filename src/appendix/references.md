@@ -3,7 +3,7 @@
 > - **Status**: written - every entry is real and every arXiv ID was resolved against the arXiv API on 2026-11-12; the "used in" column is generated from the chapters, not typed.
 > - **Rule of this book**: this page lists what the book sends you to read, and where each source is used. It is the one page allowed to keep growing, because the field it describes keeps growing.
 
-31 sources on four shelves: **17 papers**, **5 books**, **9 specifications or vendor manuals**, plus the reference implementation's own documentation, which is not a citation but is the largest single body of reading this book assigns.
+32 sources on four shelves: **18 papers and technical reports**, **5 books**, **9 specifications or vendor manuals**, plus the reference implementation's own documentation, which is not a citation but is the largest single body of reading this book assigns.
 
 ## How this page works
 
@@ -32,6 +32,7 @@ Not required, and not a syllabus. If you read three things before Chapter 1: the
 | `[paged-attention]` | Kwon et al., *Efficient Memory Management for Large Language Model Serving with PagedAttention* (2023) - arXiv:2309.06180 | arXiv API | 17, 18, 20, 29 |
 | `[spec-decoding]` | Leviathan, Kalman and Matias, *Fast Inference from Transformers via Speculative Decoding* (2022) - arXiv:2211.17192 | arXiv API | 29 |
 | `[bpe]` | Sennrich, Haddow and Birch, *Neural Machine Translation of Rare Words with Subword Units* (arXiv 2015, ACL 2016) - arXiv:1508.07909 | arXiv API | 11 |
+| `[gpt2]` | Radford, Wu, Child, Luan, Amodei and Sutskever, *Language Models are Unsupervised Multitask Learners* (OpenAI technical report, 2019) - no arXiv ID (technical report) | no arXiv ID | 11 |
 | `[nucleus]` | Holtzman et al., *The Curious Case of Neural Text Degeneration* (2019) - arXiv:1904.09751 | arXiv API | 13 |
 | `[tvm]` | Chen et al., *TVM: An Automated End-to-End Optimizing Compiler for Deep Learning* (2018) - arXiv:1802.04799 | arXiv API | 14, 15 |
 | `[qwen2]` | Yang et al., *Qwen2 Technical Report* (2024) - arXiv:2407.10671 | arXiv API | 19 |

@@ -1,8 +1,8 @@
 {
  "script": "scripts/tok.py",
- "machine": "arm64, Darwin 27.2.0",
+ "machine": "aarch64, Linux 7.0.0-1027-nvidia",
  "compiler": "python 3.14.10, regex 2026.9.29",
- "invocation": "python3 scripts/tok.py ~/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --out facts/tokenizer.json",
+ "invocation": "python3 scripts/tok.py ~/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --out facts/tokenizer.json",
  "gguf": {
   "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
   "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
@@ -103,6 +103,49 @@
   "n_unused": 271
  },
  "pre_pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+ "byte_map": {
+  "bytes": 256,
+  "identity": 188,
+  "shifted": 68,
+  "samples": [
+   {
+    "byte": 32,
+    "mark": "\u0120",
+    "codepoint": "U+0120",
+    "identity": false
+   },
+   {
+    "byte": 10,
+    "mark": "\u010a",
+    "codepoint": "U+010A",
+    "identity": false
+   },
+   {
+    "byte": 228,
+    "mark": "\u00e4",
+    "codepoint": "U+00E4",
+    "identity": true
+   }
+  ],
+  "byte_ids": 256,
+  "byte_ids_first": 0,
+  "byte_ids_last": 255,
+  "byte_ids_are_0_to_255": true,
+  "byte_ids_in_byte_order": false,
+  "first_merge_id": 256,
+  "merge_ids_last": 151642,
+  "special_ids_first": 151643,
+  "special_ids_last": 151664,
+  "specials_are_contiguous": true,
+  "unused_ids_first": 151665,
+  "unused_ids_last": 151935,
+  "unused_are_contiguous": true,
+  "merges": 151387,
+  "n_special": 22,
+  "n_unused": 271,
+  "tokens": 151936,
+  "closure": true
+ },
  "fixtures": [
   {
    "name": "empty",

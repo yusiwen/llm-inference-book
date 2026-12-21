@@ -1,0 +1,158 @@
+{
+ "script": "scripts/tok.py",
+ "machine": "aarch64, Linux 7.0.0-1027-nvidia",
+ "compiler": "python 3.14.10, regex 2026.9.29, tokenizers 0.23.3",
+ "invocation": "python3 scripts/tok.py ~/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --time --ref ~/.cache/minfer/f6-src/hf/Qwen2.5-0.5B-Instruct/tokenizer.json --out facts/tok-time.json",
+ "gguf": {
+  "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+  "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+ },
+ "corpus": {
+  "chars": 100000,
+  "bytes": 100000,
+  "words": 147,
+  "seed": 20261221,
+  "pieces": 21058,
+  "piece_chars_median": 5,
+  "piece_chars_p90": 6,
+  "piece_chars_max": 8,
+  "tokens": 21058
+ },
+ "instrument": {
+  "runs": 7,
+  "median_ms": 44.994406001933385,
+  "min_ms": 44.96499800006859,
+  "max_ms": 45.11485400144011,
+  "tokens": 21058,
+  "tokens_per_s": 468013.73484284134
+ },
+ "long_piece": {
+  "chars": 200,
+  "tokens": 25,
+  "instrument": {
+   "runs": 21,
+   "median_ms": 1.2736449971271213,
+   "min_ms": 1.2713409996649716,
+   "max_ms": 1.2788610001734924
+  },
+  "reference": {
+   "runs": 21,
+   "median_ms": 0.015231998986564577,
+   "min_ms": 0.014096000086283311,
+   "max_ms": 0.06827200195402838,
+   "tokens": 25
+  },
+  "ids_agree": true
+ },
+ "long_sweep": [
+  {
+   "chars": 64,
+   "tokens": 8,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 0.14094400103203952,
+    "min_ms": 0.14079899847274646,
+    "max_ms": 0.14182399900164455
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.006223999662324786,
+    "min_ms": 0.005711997800972313,
+    "max_ms": 0.014847999409539625
+   }
+  },
+  {
+   "chars": 128,
+   "tokens": 16,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 0.5291499983286485,
+    "min_ms": 0.5291029992804397,
+    "max_ms": 0.5321749995346181
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.011808002454927191,
+    "min_ms": 0.011328000255161896,
+    "max_ms": 0.02478399983374402
+   }
+  },
+  {
+   "chars": 256,
+   "tokens": 32,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 2.069498998025665,
+    "min_ms": 2.0692109974334016,
+    "max_ms": 2.0708440024463926
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.041631999920355156,
+    "min_ms": 0.04071999865118414,
+    "max_ms": 0.046320001274580136
+   }
+  },
+  {
+   "chars": 512,
+   "tokens": 64,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 8.46943600117811,
+    "min_ms": 8.46725999872433,
+    "max_ms": 8.47772400084068
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.08372799857170321,
+    "min_ms": 0.0824310009193141,
+    "max_ms": 0.09145600051851943
+   }
+  },
+  {
+   "chars": 1024,
+   "tokens": 128,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 34.9364460016659,
+    "min_ms": 34.8718219975126,
+    "max_ms": 35.151405001670355
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.17366399697493762,
+    "min_ms": 0.17062400002032518,
+    "max_ms": 0.1809919995139353
+   }
+  },
+  {
+   "chars": 2048,
+   "tokens": 256,
+   "instrument": {
+    "runs": 3,
+    "median_ms": 142.665744999249,
+    "min_ms": 142.6287530011905,
+    "max_ms": 143.58259000073303
+   },
+   "reference": {
+    "runs": 21,
+    "median_ms": 0.3596150017983746,
+    "min_ms": 0.3539669996825978,
+    "max_ms": 0.38383900027838536
+   }
+  }
+ ],
+ "reference": {
+  "tool": "tokenizers 0.23.3",
+  "source": "Qwen2.5-0.5B-Instruct tokenizer.json",
+  "file": "tokenizer.json",
+  "sha256": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+  "runs": 7,
+  "median_ms": 18.411107997962972,
+  "min_ms": 18.304261000594124,
+  "max_ms": 18.641556998773012,
+  "tokens": 21058,
+  "tokens_per_s": 1143766.03528315,
+  "ids_agree_with_instrument": true
+ }
+}

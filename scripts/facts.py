@@ -804,6 +804,12 @@ INSTRUMENTS = {
                           "runs the model family's reference tokenizer on the same fixtures and compares "
                           "ids with the book's instrument",
                           "15 of 15 fixtures agree; a mismatch is a failure, not a statistic"),
+    "tok-time": ("scripts/tok.py",
+                 "encodes a seeded 100,000-character corpus, then one unbroken piece swept from 64 to 2,048 "
+                 "characters, with the book's instrument and - through `--ref` - with HuggingFace `tokenizers` "
+                 "on the model family's own `tokenizer.json`",
+                 "median of 7 runs for the whole corpus and 21 for each long piece, with the minimum and "
+                 "maximum kept beside every median; the two implementations' ids are compared exactly"),
 
     # facts stem -> (script, what it measures, statistic)
     "gguf-qwen2.5-0.5b": ("scripts/gguf-inspect.py",
@@ -1159,6 +1165,88 @@ def render_tok_witness(f):
            f"| Tool | `{w['tool']}` |",
            "",
            f"Compared {a['compared']} fixture strings: **{a['agree']} agree**."]
+    return out
+
+
+def render_tok_bytemap(f):
+    """Chapter 11: the byte map, counted - which bytes are their own mark and which were moved aside.
+
+    The marks themselves are not Latin-1, so they are printed as escapes: a page that cannot carry the
+    character can still carry its code point.
+    """
+    b = f["byte_map"]
+    names = {0x20: "space", 0x0A: "newline", 0xE4: "a UTF-8 lead byte"}
+    out = ["| Byte | What it is | Its mark | Mark's code point | Written as itself? |", "|---|---|---|---|---|"]
+    for s in b["samples"]:
+        shown = "".join(c if 0x20 < ord(c) < 0x7F else f"\\u{ord(c):04x}" for c in s["mark"])
+        out.append(f"| `0x{s['byte']:02X}` | {names.get(s['byte'], '')} | `{shown}` | {s['codepoint']} | "
+                   f"{'yes' if s['identity'] else 'no'} |")
+    out.append("")
+    out.append(f"{b['identity']} of the {b['bytes']} byte values are their own mark; the other {b['shifted']} "
+               f"are moved into the block that starts at U+0100. {b['byte_ids']} entries of this vocabulary "
+               f"are those marks, at ids {b['byte_ids_first']} to {b['byte_ids_last']}"
+               + (", in byte order." if b.get("byte_ids_in_byte_order") else "."))
+    return out
+
+
+def render_tok_ids(f):
+    """Chapter 11: the id space divided by what wrote each entry - bytes, merges, specials, reserved slots."""
+    b = f["byte_map"]
+    out = ["| Ids | What wrote them | Count |", "|---|---|---|",
+           f"| {b['byte_ids_first']}-{b['byte_ids_last']} | the byte marks, one id per byte value | {b['byte_ids']} |",
+           f"| {b['first_merge_id']}-{b['merge_ids_last']:,} | the merge table, one id per merge, in merge order | "
+           f"{b['merges']:,} |",
+           f"| {b['special_ids_first']:,}-{b['special_ids_last']:,} | the entries the file declares special | "
+           f"{b['n_special']:,} |",
+           f"| {b['unused_ids_first']:,}-{b['unused_ids_last']:,} | slots the writer reserved and never filled | "
+           f"{b['n_unused']:,} |",
+           ""]
+    out.append(f"{b['byte_ids']} + {b['merges']:,} + {b['n_special']:,} + {b['n_unused']:,} = {b['tokens']:,} - "
+               + ("the four ranges close the vocabulary exactly." if b["closure"]
+                  else "which does NOT close the vocabulary."))
+    return out
+
+
+def _ms(v):
+    """A millisecond value to three significant figures - the sweep spans four orders of magnitude."""
+    return f"{v:.3f}" if v < 1 else (f"{v:.1f}" if v < 1000 else f"{v:,.0f}")
+
+
+def render_tok_time(f):
+    """Chapter 11: what the merge loop costs, this instrument against the reference implementation.
+
+    Both encode the same bytes. The corpus is the same text for both; the long-piece sweep is the case a
+    rescanning loop is supposed to lose, and the table lets the reader see where it starts to.
+    """
+    c, me, ref, lp = f["corpus"], f["instrument"], f.get("reference"), f["long_piece"]
+    out = ["| Quantity | Value |", "|---|---|",
+           f"| Corpus | {c['chars']:,} characters from a seeded {c['words']}-word list "
+           f"(`scripts/tok.py`, seed {c['seed']}) |",
+           f"| Pieces the pre-tokenizer cut | {c['pieces']:,} |",
+           f"| Piece length, median / 90th centile / longest | {c['piece_chars_median']} / "
+           f"{c['piece_chars_p90']} / {c['piece_chars_max']} characters |",
+           f"| Tokens | {c['tokens']:,} |",
+           f"| This instrument, median of {me['runs']} runs | {_ms(me['median_ms'])} ms "
+           f"(range {_ms(me['min_ms'])}-{_ms(me['max_ms'])} ms), {me['tokens_per_s']:,.0f} tokens per second |"]
+    if ref:
+        out.append(f"| `{ref['tool']}`, same bytes, median of {ref['runs']} runs | {_ms(ref['median_ms'])} ms "
+                   f"(range {_ms(ref['min_ms'])}-{_ms(ref['max_ms'])} ms), {ref['tokens_per_s']:,.0f} tokens per "
+                   f"second |")
+        out.append(f"| Ids the two produced | {'identical' if ref['ids_agree_with_instrument'] else '**differ**'} |")
+    out += ["", f"| Unbroken piece | Tokens | This instrument | {ref['tool'] if ref else 'reference'} | Ratio |",
+            "|---|---|---|---|---|"]
+    rows = [(lp["chars"], lp["tokens"], lp["instrument"], lp.get("reference"), "the `long` fixture")]
+    rows += [(r["chars"], r["tokens"], r["instrument"], r.get("reference"), "")
+             for r in f.get("long_sweep", [])]
+    for chars, tokens, inst, rref, label in rows:
+        label = f" ({label})" if label else ""
+        me_cell = f"{_ms(inst['median_ms'])} ms, median of {inst['runs']}"
+        if rref:
+            ratio = inst["median_ms"] / rref["median_ms"]
+            out.append(f"| {chars:,} characters{label} | {tokens} | {me_cell} | "
+                       f"{_ms(rref['median_ms'])} ms, median of {rref['runs']} | {ratio:,.0f}x |")
+        else:
+            out.append(f"| {chars:,} characters{label} | {tokens} | {me_cell} | - | - |")
     return out
 
 
@@ -2478,6 +2566,9 @@ BLOCKS = {
     "tok-merges": render_tok_merges,
     "tok-witness": render_tok_witness,
     "tok-roundtrip": render_tok_roundtrip,
+    "tok-bytemap": render_tok_bytemap,
+    "tok-ids": render_tok_ids,
+    "tok-time": render_tok_time,
     "anatomy": render_anatomy,
     "agreement": render_agreement,
     "error": render_error,

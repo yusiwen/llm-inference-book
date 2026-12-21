@@ -37,8 +37,9 @@ What that gate can check is internal agreement. Whether the *measurement* is hon
 | `sampler` | `scripts/smp.py` | runs the engine's CLI on the model, keeps the logits it dumps, and replays the deterministic part of the sampler pipeline (penalties, top-k, top-p, temperature) in Python so the engine's own token stream can be reproduced from the engine's own logits | arm64, Darwin 27.2.0 | per machine | byte equality between the replay and the engine's text; the funnel, mass and entropy figures are computed from those logits, one step at a time, never averaged |
 | `template` | `scripts/tmpl.py` | renders the model's own `tokenizer.chat_template` (read out of the GGUF) with Jinja2, and compares every case byte for byte with the reference renderer's committed output (HuggingFace `transformers` 5.17.0 `apply_chat_template`); the token counts come from the Chapter 11 tokenizer on the same bytes | arm64, Darwin 27.2.0 | per machine | byte equality on every case; a byte or token count that differs is a failure, not a statistic |
 | `threadbench` | `scripts/threadbench.c` | sweeps thread count, batch size, spawn-per-call against a pool, and two write layouts on one matrix | Apple M4 Pro (arm64) and 11th Gen Intel(R) Core(TM) i7-11700B @ 3.20GHz (x86_64) | per machine | median of the runs per machine, with the range where the runs disagree |
+| `tok-time` | `scripts/tok.py` | encodes a seeded 100,000-character corpus, then one unbroken piece swept from 64 to 2,048 characters, with the book's instrument and - through `--ref` - with HuggingFace `tokenizers` on the model family's own `tokenizer.json` | aarch64, Linux 7.0.0-1027-nvidia | per machine | median of 7 runs for the whole corpus and 21 for each long piece, with the minimum and maximum kept beside every median; the two implementations' ids are compared exactly |
 | `tokenizer-witness` | `scripts/tok-check.py` | runs the model family's reference tokenizer on the same fixtures and compares ids with the book's instrument | not machine-dependent | - | 15 of 15 fixtures agree; a mismatch is a failure, not a statistic |
-| `tokenizer` | `scripts/tok.py` | encodes a fixture set of awkward strings from the vocabulary and merges inside the GGUF, and decodes the ids back; the ids are compared one by one against the reference tokenizer implementation (scripts/tok-check.py, HuggingFace `tokenizers` on the model family's own `tokenizer.json`) | arm64, Darwin 27.2.0 | per machine | exact id equality on every fixture string; nothing here is averaged |
+| `tokenizer` | `scripts/tok.py` | encodes a fixture set of awkward strings from the vocabulary and merges inside the GGUF, and decodes the ids back; the ids are compared one by one against the reference tokenizer implementation (scripts/tok-check.py, HuggingFace `tokenizers` on the model family's own `tokenizer.json`) | aarch64, Linux 7.0.0-1027-nvidia | per machine | exact id equality on every fixture string; nothing here is averaged |
 | `vecops-witness` | `scripts/vecops-check.py` | recomputes every op in numpy f64 from the C program's own fixture bytes | not machine-dependent | - | max relative difference, one pass |
 | `vecops` | `scripts/vecops.c` | computes each vector op the way an engine writes it, reports the error against an f64 oracle, and times the op | Apple M4 Pro | 3 | median of three runs for timing; the errors are deterministic and identical across runs |
 
@@ -368,6 +369,18 @@ python3 scripts/tmpl.py ~/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --out f
 clang -O2 -pthread -o threadbench scripts/threadbench.c -lm  (arm); gcc -O3 -mavx2 -mfma -mf16c -pthread -o threadbench scripts/threadbench.c -lm  (x86); then each machine runs ./threadbench q4_0.gguf 150590816 896 151936 --json ...
 ```
 
+### tok-time
+
+`scripts/tok.py` - encodes a seeded 100,000-character corpus, then one unbroken piece swept from 64 to 2,048 characters, with the book's instrument and - through `--ref` - with HuggingFace `tokenizers` on the model family's own `tokenizer.json`.
+
+- **Machine**: aarch64, Linux 7.0.0-1027-nvidia
+- **Runs**: per machine; median of 7 runs for the whole corpus and 21 for each long piece, with the minimum and maximum kept beside every median; the two implementations' ids are compared exactly
+- **Raw numbers**: `facts/tok-time.json`
+
+```bash
+python3 scripts/tok.py ~/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --time --ref ~/.cache/minfer/f6-src/hf/Qwen2.5-0.5B-Instruct/tokenizer.json --out facts/tok-time.json
+```
+
 ### tokenizer-witness
 
 `scripts/tok-check.py` - runs the model family's reference tokenizer on the same fixtures and compares ids with the book's instrument.
@@ -384,12 +397,12 @@ clang -O2 -pthread -o threadbench scripts/threadbench.c -lm  (arm); gcc -O3 -mav
 
 `scripts/tok.py` - encodes a fixture set of awkward strings from the vocabulary and merges inside the GGUF, and decodes the ids back; the ids are compared one by one against the reference tokenizer implementation (scripts/tok-check.py, HuggingFace `tokenizers` on the model family's own `tokenizer.json`).
 
-- **Machine**: arm64, Darwin 27.2.0
+- **Machine**: aarch64, Linux 7.0.0-1027-nvidia
 - **Runs**: per machine; exact id equality on every fixture string; nothing here is averaged
 - **Raw numbers**: `facts/tokenizer.json`
 
 ```bash
-python3 scripts/tok.py ~/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --out facts/tokenizer.json
+python3 scripts/tok.py ~/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --out facts/tokenizer.json
 ```
 
 ### vecops-witness
