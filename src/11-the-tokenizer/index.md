@@ -256,9 +256,16 @@ engine, and [this book's issue 13](https://github.com/yusiwen/llm-inference-book
 re-measurement this page owes when that ticket lands.
 
 A third mitigation in production tokenizers is a cache: a fragment's ids kept from the first time it was
-seen, so a word that recurs costs a lookup. This instrument has none, and the table above is evidence for
-the algorithm only - do not read the reference column as evidence of a cache, because the sweep measures a
-piece it has just encoded, where no cache can help. Say which mitigation a number is evidence for.
+seen, so a word that recurs costs a lookup. It is in shipped code rather than folklore - HuggingFace
+`tokenizers` v1 keeps a word cache whose own header says the model "only encodes each word once", the idea
+taken from gigatoken's pre-token cache, and crusoecloud's `fastokens` caches shared prefixes and whole
+chat-template segments behind opt-in budgets (reported - their code; none of it is timed here). The opposite
+choice is on record too: tiktoken's author wrote an LRU cache over the merge step and then deleted it once
+the max-rank table served as the cache itself (reported, `tiktoken/src/lib.rs`), which is why a cache is a
+trade and not a free win. This instrument has none, and the table above is evidence for the algorithm only -
+do not read the reference column as evidence of a cache: the version timed here predates `tokenizers` v1's, and
+the sweep measures a piece it has just encoded, where no cache can help. Say which mitigation a number is
+evidence for.
 
 <!-- facts: tok-time.provenance -->
 *`scripts/tok.py`; encodes a seeded 100,000-character corpus, then one unbroken piece swept from 64 to 2,048 characters, with the book's instrument and - through `--ref` - with HuggingFace `tokenizers` on the model family's own `tokenizer.json`; on **aarch64, Linux 7.0.0-1027-nvidia, python 3.14.10, regex 2026.9.29, tokenizers 0.23.3**; median of 7 runs for the whole corpus and 21 for each long piece, with the minimum and maximum kept beside every median; the two implementations' ids are compared exactly. Command: see [the provenance index](../appendix/provenance.md#tok-time). Raw numbers: `facts/tok-time.json`.*
@@ -751,7 +758,9 @@ is a week of your life.
 - docs: `docs/CHAT-TEMPLATE-AND-TOKENIZER-DESIGN.md`
 - reported, not measured here: llama.cpp's `llama-vocab.cpp` (the label-to-pattern table) and
   `convert_hf_to_gguf.py` (the converter that writes `tokenizer.ggml.pre`); HuggingFace `tokenizers` 0.23.3,
-  which Lesson 1 times against this chapter's instrument on the model's own `tokenizer.json`
+  which Lesson 1 times against this chapter's instrument on the model's own `tokenizer.json`; the word caches
+  those libraries carry - `tokenizers` v1's `word_cache.rs`, crusoecloud's `fastokens` prefix and segment
+  caches, and the note in `tiktoken/src/lib.rs` on why its author deleted the LRU he had written
 - [bpe] Sennrich, Haddow and Birch, *Neural Machine Translation of Rare Words with Subword Units*
   (arXiv 2015, ACL 2016) - arXiv:1508.07909
 - [gpt2] Radford, Wu, Child, Luan, Amodei and Sutskever, *Language Models are Unsupervised Multitask
