@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 332" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="One per-load cap for the optional weight planes. Free device bytes at load start split into the raw weights the loader is about to register, the cap the optional planes share, and a quarter of that free memory held back as the reserve for the persistent KV regions and the activation pool. The eight planes charge the cap in registration order; the first one that does not fit is skipped and the raw bytes serve that tensor.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-n   { fill: var(--fg, #dce6f0); font-size: 12px; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+    .g-tick { stroke: var(--fg, #cfdae5); stroke-width: 1; opacity: .7; }
+    .fig-a-raw { fill: #4d86b8; fill-opacity: .45; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-cap { fill: #3f8f6f; fill-opacity: .45; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-res { fill: #8a6a10; fill-opacity: .35; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-pl  { fill: #3f8f6f; fill-opacity: .65; stroke: var(--quote-border, #4a6577); stroke-width: .7; }
+    .fig-a-pad { fill: #8a6a10; fill-opacity: .22; stroke: var(--quote-border, #274357); stroke-width: .8; stroke-dasharray: 3 2; }
+  </style>
+  <text class="g-cap" x="24" y="24">ONE CAP PER LOAD: THE PLANES SPEND ONLY THEIR OWN SHARE</text>
+  <text class="g-s" x="24" y="44">sized once before the first registration, so an early plane cannot take the room a later raw weight needs</text>
+  <text class="g-m" x="24" y="70">free at load start (cudaMemGetInfo)</text>
+  <rect x="24.0" y="80" width="380.0" height="30" rx="2" class="fig-a-raw"/>
+  <rect x="404.0" y="80" width="191.5" height="30" rx="2" class="fig-a-cap"/>
+  <rect x="595.5" y="80" width="190.5" height="30" rx="2" class="fig-a-res"/>
+  <text class="g-n" x="36" y="99">raw weights</text>
+  <text class="g-n" x="414" y="99">planes cap</text>
+  <text class="g-n" x="606" y="99">reserve</text>
+  <line class="g-tick" x1="404.0" y1="114" x2="404.0" y2="122"/>
+  <line class="g-tick" x1="595.5" y1="114" x2="595.5" y2="122"/>
+  <line class="g-tick" x1="404.0" y1="118" x2="595.5" y2="118"/>
+  <text class="g-m" x="24" y="144">raw_device_bytes: what this load registers</text>
+  <text class="g-m" x="404" y="144">cap = free - raw - free/4</text>
+  <text class="g-m" x="606" y="144">free/4 for KV + pool</text>
+  <text class="g-m" x="24" y="190">registered planes, charged in order:</text>
+  <rect x="404" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="427" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="450" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="473" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="496" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="519" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="542" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="565" y="172" width="21" height="26" rx="2" class="fig-a-pl"/>
+  <rect x="588" y="172" width="7.5" height="26" rx="2" class="fig-a-pad"/>
+  <text class="g-m" x="404" y="218">the next plane does not fit: used + need > cap</text>
+  <text class="g-m" x="404" y="234">-> skipped, raw serves that tensor, and the first skip</text>
+  <text class="g-m" x="404" y="250">   in that family prints need, used/cap, raw, reserve, free</text>
+  <text class="g-m" x="24" y="218">eight planes, one bucket: plane_budget_ok adds extra_bytes to used_bytes</text>
+  <text class="g-m" x="24" y="234">and admits while used + need &lt;= cap and the live free bytes</text>
+  <text class="g-m" x="24" y="250">still exceed the need</text>
+  <line class="g-rule" x1="24" y1="278" x2="786" y2="278"/>
+  <text class="g-m" x="24" y="298">The denominator is free, not total: a unified-memory device under page-cache pressure can show far less free than its total, and a</text>
+  <text class="g-m" x="24" y="314">reserve computed from total would reject planes the device can hold. A failed query leaves the plan unset; the per-plane rule takes over.</text>
+</svg>

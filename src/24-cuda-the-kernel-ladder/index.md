@@ -379,6 +379,11 @@ bytes serve any consumer when a plane is absent. Read `id` as the GGUF `ne[0]` (
 | `q80_kmajor` | The same 34-byte blocks permuted chunk-major, so B staging is chunk-contiguous | `od * nb * 34` | q8_0 prefill B staging, when `q80_pad48` is absent | effectively off: pad48 wins; registers only with `MINFER_MMQ_Q80_PAD48=0` |
 | `q80_pad48` | The 34-byte block zero-padded to 48 and chunk-major, so payload, block start and row stride all sit on 16 bytes | `od * nb * 48` | q8_0 panel prefill | on; `MINFER_MMQ_Q80_PAD48=0` off, which falls back to `q80_kmajor` when allowed and to raw otherwise |
 
+
+<figure class="book-figure">{{#include ../figures/24-planes.svg}}</figure>
+
+*Figure 24.3 - the eight optional weight planes are one weight row repacked eight ways: q6_K's dense split row, its one-byte-per-weight expansion and its f32 pair; the pair plane q4_K and q5_K share under two different admission rules; and q8_0's split, permuted and padded blocks, with pad48 and kmajor as alternatives rather than additions. Every byte count in it is a layout definition at the pinned baseline, and two of the eight are off by default.*
+
 Read the last column rather than the class names. Two of the eight are off by default and for different reasons:
 `q5k_dsc` is opt-in because its gain did not clear the bar across consumers (ADR-0085), while `q80_kmajor` is off
 only because `q80_pad48` does the same job better - the two are alternatives, and pad48 being switched off is what
