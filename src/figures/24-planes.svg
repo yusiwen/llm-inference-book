@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 652" width="100%" style="max-width:100%;height:auto"
+  role="img" aria-label="The eight optional CUDA weight planes as eight rows on three quant families. On q6_K, the decode dense split row, the one-byte-per-weight prefill expansion and the f32 pair plane; on q4_K and q5_K, the same pair plane under two admission rules; on q8_0, a split payload and scale pair, a chunk-major permutation and a 48-byte padded block. Each row names its consumer and whether the plane is on or off by default, and every one of the eight keeps the raw bytes as its fallback.">
+  <style>
+    .g-cap { fill: var(--fg, #cfdae5); font-size: 11px; letter-spacing: .10em; opacity: .94; }
+    .g-t   { fill: var(--fg, #dce6f0); font-size: 12.5px; font-weight: 600; }
+    .g-s   { fill: var(--fg, #cfdae5); font-size: 11.5px; opacity: .94; }
+    .g-m   { fill: var(--fg, #cfdae5); font-size: 10.5px; opacity: .82; }
+    .g-n   { fill: var(--fg, #dce6f0); font-size: 12px; }
+    .g-arr { stroke: var(--fg, #cfdae5); stroke-width: 1.1; opacity: .8; }
+    .g-arr-h { fill: var(--fg, #cfdae5); opacity: .8; }
+    .g-rule { stroke: var(--quote-border, #4a6577); stroke-width: 1; opacity: .5; }
+    .fig-a-raw { fill: #4d86b8; fill-opacity: .45; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-pl  { fill: #3f8f6f; fill-opacity: .45; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-ds  { fill: #8f7ad1; fill-opacity: .45; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-sc  { fill: #8a6a10; fill-opacity: .40; stroke: var(--quote-border, #4a6577); stroke-width: .8; }
+    .fig-a-pad { fill: #8a6a10; fill-opacity: .22; stroke: var(--quote-border, #274357); stroke-width: .8; stroke-dasharray: 3 2; }
+    .fig-a-on  { fill: #3f8f6f; fill-opacity: .35; stroke: #3f8f6f; stroke-width: .8; }
+    .fig-a-off { fill: #b85c4d; fill-opacity: .30; stroke: #b85c4d; stroke-width: .8; }
+  </style>
+  <text class="g-cap" x="24" y="24">EIGHT OPTIONAL WEIGHT PLANES: SAME WEIGHTS, REPACKED</text>
+  <text class="g-s" x="24" y="44">a plane is a cache or a pre-expansion copy of a weight row, never a required weight: the raw bytes serve any consumer when it is absent</text>
+  <text class="g-m" x="24" y="76">plane</text>
+  <text class="g-m" x="136" y="76">raw bytes -> the plane's layout</text>
+  <text class="g-m" x="536" y="76">consumer</text>
+  <text class="g-m" x="690" y="76">default</text>
+  <text class="g-t" x="24" y="108">Q6_K - one 256-weight super-block of 210 B, and three faces on it</text>
+  <text class="g-n" x="24" y="139">q6k_dpl</text>
+  <text class="g-m" x="536" y="139">decode MMVQ</text>
+  <rect x="690" y="125" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="139">on</text>
+  <rect x="136" y="125" width="150" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="286" y="125" width="10" height="20" rx="2" class="fig-a-pad"/>
+  <line class="g-arr" x1="300" y1="135" x2="326" y2="135"/>
+  <polygon class="g-arr-h" points="334,135 326,131 326,139"/>
+  <rect x="340" y="125" width="30" height="20" rx="2" class="fig-a-pl"/>
+  <text class="g-m" x="349" y="139">ql</text>
+  <rect x="371" y="125" width="30" height="20" rx="2" class="fig-a-pl"/>
+  <text class="g-m" x="380" y="139">qh</text>
+  <rect x="402" y="125" width="30" height="20" rx="2" class="fig-a-pl"/>
+  <text class="g-m" x="411" y="139">sc</text>
+  <rect x="433" y="125" width="30" height="20" rx="2" class="fig-a-pl"/>
+  <text class="g-m" x="442" y="139">d</text>
+  <text class="g-m" x="136" y="160">raw row 224 B with a 14 B pad hole -> dense split row of dpl_row B, 16-B aligned</text>
+  <text class="g-n" x="24" y="195">q6k_exp</text>
+  <text class="g-m" x="536" y="195">prefill NB-BT</text>
+  <rect x="690" y="181" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="195">on</text>
+  <rect x="136" y="181" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="162" y="181" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="188" y="181" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="214" y="181" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <line class="g-arr" x1="246" y1="191" x2="270" y2="191"/>
+  <polygon class="g-arr-h" points="278,191 270,187 270,195"/>
+  <rect x="284" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="308" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="332" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="356" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="380" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="404" y="181" width="22" height="20" rx="2" class="fig-a-pl"/>
+  <text class="g-m" x="136" y="216">raw 210 B packed 6-bit block -> W_exp: one centred int8 byte per weight, so B staging is a plain copy</text>
+  <text class="g-n" x="24" y="251">q6k_dsc</text>
+  <text class="g-m" x="536" y="251">prefill NB-BT</text>
+  <rect x="690" y="237" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="251">on</text>
+  <rect x="136" y="237" width="16" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="154" y="237" width="34" height="20" rx="2" class="fig-a-raw"/>
+  <line class="g-arr" x1="200" y1="247" x2="224" y2="247"/>
+  <polygon class="g-arr-h" points="232,247 224,243 224,251"/>
+  <rect x="238" y="237" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="252" y="237" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="272" y="237" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="286" y="237" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="306" y="237" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="320" y="237" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="340" y="237" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="354" y="237" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="136" y="272">the block's d and sc fields -> two f32 per 32 weights: one f32 for d, one for d*sc</text>
+  <text class="g-t" x="24" y="296">q4_K / q5_K - the same pair plane, two admission rules</text>
+  <text class="g-n" x="24" y="327">q4k_dsc</text>
+  <text class="g-m" x="536" y="327">prefill raw-NB</text>
+  <rect x="690" y="313" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="327">on</text>
+  <rect x="136" y="313" width="120" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="142" y="327">144 B q4_K block</text>
+  <line class="g-arr" x1="264" y1="323" x2="288" y2="323"/>
+  <polygon class="g-arr-h" points="296,323 288,319 288,327"/>
+  <rect x="302" y="313" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="316" y="313" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="336" y="313" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="350" y="313" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="370" y="313" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="384" y="313" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="404" y="313" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="418" y="313" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="136" y="348">two gates, both load-bearing (ADR-0035): the type is q4_K, and the payload length is exactly the row arithmetic</text>
+  <text class="g-n" x="24" y="383">q5k_dsc</text>
+  <text class="g-m" x="536" y="383">prefill raw-NB, DSC</text>
+  <rect x="690" y="369" width="60" height="20" rx="3" class="fig-a-off"/>
+  <text class="g-m" x="700" y="383">off</text>
+  <rect x="136" y="369" width="120" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="142" y="383">144 B q5_K block</text>
+  <line class="g-arr" x1="264" y1="379" x2="288" y2="379"/>
+  <polygon class="g-arr-h" points="296,379 288,375 288,383"/>
+  <rect x="302" y="369" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="316" y="369" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="336" y="369" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="350" y="369" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="370" y="369" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="384" y="369" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="404" y="369" width="12" height="20" rx="2" class="fig-a-ds"/>
+  <rect x="418" y="369" width="18" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="136" y="404">same layout; opt-in, MatMul weights only (ADR-0085) - the one class that is off for its gain</text>
+  <text class="g-t" x="24" y="428">q8_0 - one 34 B block (32 B payload + 2 B f16 scale), three different answers</text>
+  <text class="g-n" x="24" y="459">q80_p32</text>
+  <text class="g-m" x="536" y="459">decode MMVQ</text>
+  <rect x="690" y="445" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="459">on</text>
+  <rect x="136" y="445" width="64" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="202" y="445" width="6" height="20" rx="2" class="fig-a-sc"/>
+  <line class="g-arr" x1="214" y1="455" x2="238" y2="455"/>
+  <polygon class="g-arr-h" points="246,455 238,451 238,459"/>
+  <rect x="252" y="444" width="18" height="9" rx="2" class="fig-a-pl"/>
+  <rect x="252" y="455" width="18" height="9" rx="2" class="fig-a-sc"/>
+  <rect x="272" y="444" width="18" height="9" rx="2" class="fig-a-pl"/>
+  <rect x="272" y="455" width="18" height="9" rx="2" class="fig-a-sc"/>
+  <rect x="292" y="444" width="18" height="9" rx="2" class="fig-a-pl"/>
+  <rect x="292" y="455" width="18" height="9" rx="2" class="fig-a-sc"/>
+  <rect x="312" y="444" width="18" height="9" rx="2" class="fig-a-pl"/>
+  <rect x="312" y="455" width="18" height="9" rx="2" class="fig-a-sc"/>
+  <text class="g-m" x="136" y="480">split pair: payload blocks in one buffer, scales in another; decode reads both (on for id >= 2048)</text>
+  <text class="g-n" x="24" y="515">q80_kmajor</text>
+  <text class="g-m" x="536" y="515">prefill staging</text>
+  <rect x="690" y="501" width="60" height="20" rx="3" class="fig-a-off"/>
+  <text class="g-m" x="700" y="515">off</text>
+  <rect x="136" y="501" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="144" y="515">0</text>
+  <rect x="162" y="501" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="170" y="515">1</text>
+  <rect x="188" y="501" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="196" y="515">2</text>
+  <rect x="214" y="501" width="24" height="20" rx="2" class="fig-a-raw"/>
+  <text class="g-m" x="222" y="515">3</text>
+  <line class="g-arr" x1="246" y1="511" x2="270" y2="511"/>
+  <polygon class="g-arr-h" points="278,511 270,507 270,515"/>
+  <rect x="284" y="501" width="24" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="292" y="515">0</text>
+  <rect x="310" y="501" width="24" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="318" y="515">2</text>
+  <rect x="336" y="501" width="24" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="344" y="515">1</text>
+  <rect x="362" y="501" width="24" height="20" rx="2" class="fig-a-ds"/>
+  <text class="g-m" x="370" y="515">3</text>
+  <text class="g-m" x="136" y="536">the same 34 B blocks permuted chunk-major, so a chunk is contiguous; an alternative to pad48, not an addition</text>
+  <text class="g-n" x="24" y="571">q80_pad48</text>
+  <text class="g-m" x="536" y="571">panel prefill</text>
+  <rect x="690" y="557" width="60" height="20" rx="3" class="fig-a-on"/>
+  <text class="g-m" x="706" y="571">on</text>
+  <rect x="136" y="557" width="64" height="20" rx="2" class="fig-a-raw"/>
+  <rect x="202" y="557" width="6" height="20" rx="2" class="fig-a-sc"/>
+  <line class="g-arr" x1="214" y1="567" x2="238" y2="567"/>
+  <polygon class="g-arr-h" points="246,567 238,563 238,571"/>
+  <rect x="252" y="557" width="64" height="20" rx="2" class="fig-a-pl"/>
+  <rect x="318" y="557" width="6" height="20" rx="2" class="fig-a-sc"/>
+  <rect x="326" y="557" width="28" height="20" rx="2" class="fig-a-pad"/>
+  <text class="g-m" x="136" y="592">34 B padded to 48: payload, f16 scale, 14 B of zeros, so payload, block start and row stride all sit on 16 B</text>
+  <line class="g-rule" x1="24" y1="602" x2="786" y2="602"/>
+  <text class="g-m" x="24" y="622">Every one of the eight is charged against the one per-load cap of Chapter 17 and is a ledger entry freed with the weight it was derived from.</text>
+  <text class="g-m" x="24" y="638">The default column is the resolved default at the pinned baseline; each consumer keeps the raw bytes as its fallback.</text>
+</svg>

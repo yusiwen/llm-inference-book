@@ -444,6 +444,11 @@ prints the tensor, its need, `used` of `cap`, the raw bytes, the reserve and the
 serves that tensor. Each plane is also a ledger entry: `weights_bytes()` sums the ledger with the companion planes
 in it, so a plane is freed with the weight it was derived from and is never a leak that outlives the model.
 
+
+<figure class="book-figure">{{#include ../figures/17-plane-cap.svg}}</figure>
+
+*Figure 17.2 - one cap per load: free at load start splits into the raw weights this load is about to register, the cap the optional planes share, and a quarter of free held back for the KV regions and the activation pool. Every plane charges the same cap, and the first one that does not fit is skipped with the raw bytes serving that tensor.*
+
 ### Lesson 5 · Peak-memory prediction versus observation
 
 <!-- no-code: this lesson is about the gap between two numbers, and only one of them comes from the engine. The engine's own ledger (`memory_report`) is quoted in lesson 3; the process's peak RSS is the kernel's number; the prediction between them is this book's model, and quoting a function here would suggest the engine produced all three. -->
@@ -465,7 +470,7 @@ The prediction is not a bound in either direction, and the reason is in the same
 
 <figure class="book-figure">{{#include ../figures/17-memory-ledger.svg}}</figure>
 
-*Figure 17.2 - the ledger. The prediction is the sum of the three regions; the observation is the process's peak RSS. The prediction is 88.0 MiB too high, and that gap is the lesson.*
+*Figure 17.3 - the ledger. The prediction is the sum of the three regions; the observation is the process's peak RSS. The prediction is 88.0 MiB too high, and that gap is the lesson.*
 
 The prediction is **too high**, by 92,303,872 bytes (88.0 MiB). Not because the model is wrong about what the run
 *needs*, but because "needs" and "resident" are different words:
