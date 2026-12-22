@@ -57,7 +57,7 @@ Rust can call C, and CUDA's runtime is a C API, so the boundary is `extern "C"` 
 
 **First, raw pointers are neither `Send` nor `Sync`.** A device pointer must cross threads - the engine runs one thread per request, and they share a device - so the pointer has to be wrapped in something that says so, out loud, in one place:
 
-<!-- code: src/cuda.rs::CudaPtr@c1f34c6 -->
+<!-- code: src/cuda.rs::CudaPtr@e004e97 -->
 ```rust
 /// Wrapper to make `*mut c_void` Send+Sync for use in Mutex.
 #[derive(Clone, Copy)]
@@ -71,7 +71,7 @@ That `unsafe impl` is a promise the compiler cannot check: *the code that owns t
 
 **Second, freeing is not `Drop`.** A device allocation must outlive every kernel that reads it, and the natural Rust answer - free when the owner drops - is wrong as soon as two things share the buffer, or as soon as a captured graph holds it. So the *model* owns a registration, and the registration's `Drop` is what releases:
 
-<!-- code: src/cuda.rs::CudaModelRegistration@c1f34c6 -->
+<!-- code: src/cuda.rs::CudaModelRegistration@e004e97 -->
 ```rust
 pub struct CudaModelRegistration {
     id: u64,
@@ -91,7 +91,7 @@ Nine bytes of state and a `Drop` (the next lines) that calls `release_registrati
 
 Three kinds of device allocation have to outlive an op. Activations go through the graph allocator of Chapter 17, which rounds requests to size classes and recycles buffers inside one backend pool. Weights are different: they are loaded once, named, possibly shared by two models, and may still be read by a captured graph after a model is dropped. That is what `DeviceAlloc` records - the ledger entry for one model-scoped device allocation - and its recycling key is strict about identity.
 
-<!-- code: src/cuda.rs::DeviceAlloc@c1f34c6 -->
+<!-- code: src/cuda.rs::DeviceAlloc@e004e97 -->
 ```rust
 struct DeviceAlloc {
     ptr: CudaPtr,
@@ -131,7 +131,7 @@ CUDA's C API returns an `int` status from every call, and the second-most-popula
 
 minfer's answer is a C-side helper that names the failure where it is made, and a Rust-side check that turns the sticky record into an `Err`:
 
-<!-- code: src/cuda/kernels/guard.cu::minfer_launch_ok@c1f34c6 -->
+<!-- code: src/cuda/kernels/guard.cu::minfer_launch_ok@e004e97 -->
 ```cpp
 // Follow-on to #145 (docs/GPU_SAFETY.md rules 4-5). A discarded
 // `cudaFuncSetAttribute` return, a `<<<>>>` launch whose error is only seen by a
@@ -154,7 +154,7 @@ This is the lesson where this book's two backends disagree, and the disagreement
 
 Chapter 21's Metal `submit()` waits on a semaphore with a ten-second bound, checks the command buffer's status, and reports the last dispatches it encoded. That is possible because Metal's API has a completion handler and a status property. **CUDA has no synchronise-with-timeout.** There is no argument to `cudaStreamSynchronize` that says "come back in five seconds", so a backend that calls it has decided to wait for as long as the kernel runs:
 
-<!-- code: src/cuda/methods/events.rs::sync@c1f34c6 -->
+<!-- code: src/cuda/methods/events.rs::sync@e004e97 -->
 ```rust
         let err = unsafe { cudaGetLastError() };
         if err != 0 {
@@ -225,7 +225,7 @@ Six system libraries and **not one CUDA entry**. No `libcudart.so`, and no `libc
 
 That is a decision, and minfer makes it explicitly in `build.rs`, where the reasoning is written down next to the flag:
 
-<!-- code: build.rs::main@c1f34c6 -->
+<!-- code: build.rs::main@e004e97 -->
 ```rust
     // How is the CUDA runtime linked? Exactly like llama.cpp: a single build
     // flag toggles the cudart archive vs the shared library (there GGML_STATIC

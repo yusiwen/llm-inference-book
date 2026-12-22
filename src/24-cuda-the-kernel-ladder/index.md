@@ -55,7 +55,7 @@ Two of those columns are the chapter. **GFLOP/s** says how hard the kernel is wo
 
 These two rungs exist because they cannot hide anything. An elementwise kernel reads N values, computes one thing, writes N values: there is no reuse, no tiling, nothing to overlap with, so its time is its byte count over the bandwidth and nothing else. That makes it the honest baseline for everything after it.
 
-<!-- code: src/cuda/kernels/ops_elementwise.cu::silu_f32@c1f34c6 -->
+<!-- code: src/cuda/kernels/ops_elementwise.cu::silu_f32@e004e97 -->
 ```cpp
 __global__ void silu_f32(float* y, int n) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -84,7 +84,7 @@ a quantized model's weights are bytes, and the temptation is to make them floats
 
 The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus one f16 scale, so two values share a byte and the low nibble of one is the high nibble of the other. Doing that per value would be eight shifts and masks per four values; doing it four bytes at a time is one mask. This is the decode kernel's inner loop (`mmvq`, the matrix-vector family that returns in Lesson 5):
 
-<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_multi@c1f34c6 -->
+<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_multi@e004e97 -->
 ```cpp
                 const uint32_t* xw = reinterpret_cast<const uint32_t*>(x8 + 4);
                 int dot = 0, sx = 0;
@@ -141,7 +141,7 @@ What a production GEMM does differently is give each thread a *sub-tile* of outp
 
 The engine's own tiling is bigger, and the comment says why:
 
-<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@c1f34c6 -->
+<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@e004e97 -->
 ```cpp
     extern __shared__ int mmq_sh[];
     int* qa = mmq_sh;                                   // [2][KD][BI*WS]
@@ -171,7 +171,7 @@ Everything so far uses ordinary CUDA cores: one multiply-accumulate per thread p
 
 The cost is that the operands have to be in a **fragment**: an opaque, architecture-defined spread of a matrix across the 32 lanes of a warp. You do not index a fragment; you load it, use it in an `mma_sync`, and store it. The declarations are where that shape becomes visible:
 
-<!-- code: src/cuda/kernels/gemm_wmma.cu::gemm_f16_nt_kernel_t@c1f34c6 -->
+<!-- code: src/cuda/kernels/gemm_wmma.cu::gemm_f16_nt_kernel_t@e004e97 -->
 ```cpp
     wmma::fragment<wmma::matrix_a, 16, 16, 16, __half, wmma::row_major> fa[4];
     wmma::fragment<wmma::matrix_b, 16, 16, 16, __half, wmma::col_major> fb[2];
@@ -191,7 +191,7 @@ At this point the ladder has all its pieces, and the last rung is the one an eng
 
 The decode sibling is the `__dp4a` loop you met in Lesson 2, with two accumulators per output - one dot product and one activation sum:
 
-<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_v2_multi@c1f34c6 -->
+<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_v2_multi@e004e97 -->
 ```cpp
                 #pragma unroll
                 for (int v = 0; v < 8; v++) {
@@ -225,7 +225,7 @@ The first version of this instrument had the loops the other way round and produ
 
 **The prefill family is not a bigger `__dp4a` loop; it is int8 tensor-core MMA.** The inner instruction of the engine's prefill GEMM at the pinned baseline is one PTX `mma`:
 
-<!-- code: src/cuda/kernels/common.cuh::mmq_mma_k32@c1f34c6 -->
+<!-- code: src/cuda/kernels/common.cuh::mmq_mma_k32@e004e97 -->
 ```cpp
 static __device__ __forceinline__ void mmq_mma_k32(int* d, const int* a, const int* b) {
     asm volatile(
@@ -239,7 +239,7 @@ static __device__ __forceinline__ void mmq_mma_k32(int* d, const int* a, const i
 
 That name is the whole numeric contract: `m16n8k32` is a 16-token by 8-row output tile from a 32-element inner dimension, and `s8.s8.s32` multiplies int8 pairs into int32 accumulators. The kernel wraps the instruction in two levels of tiling - 64 tokens by 64 rows per block, two fragments each way per 32-k chunk - and hands two A fragments and two B fragments to it:
 
-<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@c1f34c6 -->
+<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@e004e97 -->
 ```cpp
             #pragma unroll
             for (int nh = 0; nh < 2; nh++)
@@ -302,7 +302,7 @@ Both deviations are zero against a host reference built from the same bytes: the
 
 **The launch is a gate on the shape and the dtype.** The engine's prefill decision is not "bigger than a warp" but a short predicate over `nt`, the inner dimension, the tensor type and the device's capability:
 
-<!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@c1f34c6 -->
+<!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@e004e97 -->
 ```rust
         let small_m_gemm = crate::config::get().small_m_gemm && nt >= 2;
         if (nt >= 9 || small_m_gemm)
@@ -326,7 +326,7 @@ Both deviations are zero against a host reference built from the same bytes: the
 
 and the gate inside it is `mmq_active()`:
 
-<!-- code: src/cuda/methods/policy.rs::mmq_active@c1f34c6 -->
+<!-- code: src/cuda/methods/policy.rs::mmq_active@e004e97 -->
 ```rust
     pub fn mmq_active(&self) -> bool {
         self.tier_mmq && Self::mmq_enabled()

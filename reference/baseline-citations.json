@@ -1,7 +1,7 @@
 {
  "baseline": {
-  "commit": "c1f34c68542fbb864a64fb4220d197ea2493a667",
-  "ref": "c1f34c6"
+  "commit": "e004e97db387fa3e99d4a3ad715cf0a0ef1e4f38",
+  "ref": "e004e97"
  },
  "citations": [
   {
@@ -305,6 +305,7 @@
   },
   {
    "pages": [
+    "appendix/home",
     "ch 17"
    ],
    "path": "docs/MEMORY-POLICY-DESIGN.md",

@@ -39,7 +39,7 @@ A language model has two speeds, and they are limited by different resources. **
 
 Because the two are bounded differently, a single "tokens per second" figure is always a lie of omission. The engine's own benchmark separates them into two test strings, `pp<P>` and `tg<T>`, and the decode case shows exactly what is inside the wall time:
 
-<!-- code: crates/minfer-cli/src/bench.rs::decode_once@c1f34c6 -->
+<!-- code: crates/minfer-cli/src/bench.rs::decode_once@e004e97 -->
 ```rust
 /// One tg rep: untimed context prefill from position 0, then the timed decode
 /// of exactly `n_gen` tokens (sampling included — main.rs's "Generated" caliber).
@@ -79,7 +79,7 @@ Read the boundaries of the timer, because they define the caliber. The prompt pr
 
 The harness's own report format is the "what was measured" contract; later in this chapter it becomes the template for a measurement record. It prints model, size, params, backend, threads, test (`pp...`/`tg...`) and the centre plus spread, so no row leaves the screen without its cell:
 
-<!-- code: crates/minfer-cli/src/bench.rs::print_md@c1f34c6 -->
+<!-- code: crates/minfer-cli/src/bench.rs::print_md@e004e97 -->
 ```rust
 fn print_md(
     model_name: &str,
@@ -107,7 +107,7 @@ A cold machine does not run at its steady rate. The GPU in the engine's campaign
 
 The fix is a warmup **budget** measured in time, not in iterations, spent before the clock starts. The benchmark harness reads one environment variable (default 2000 ms) and keeps running the production forward until the budget has elapsed:
 
-<!-- code: crates/minfer-cli/src/bench.rs::run@c1f34c6 -->
+<!-- code: crates/minfer-cli/src/bench.rs::run@e004e97 -->
 ```rust
     // doc 100/101: steady-clock warmup budget shared by the pp/tg loops.
     let warmup_ms: u128 = std::env::var("MINFER_BENCH_WARMUP_MS")
@@ -142,7 +142,7 @@ The only instrument that cancels the window is to put both builds **inside** it 
 
 The engine's speculative verifier shows the same idea in miniature inside a single binary. It measures each `nt` phase in forward order (1, 3, 5) and then again in reverse order (5, 3, 1); the amortisation is computed from the forward pass and the reverse pass exists as a **drift check**:
 
-<!-- code: crates/minfer-cli/src/spec_verify.rs::run@c1f34c6 -->
+<!-- code: crates/minfer-cli/src/spec_verify.rs::run@e004e97 -->
 ```rust
     let mut pass1: Vec<Phase> = Vec::new();
     for &nt in &nts {
@@ -168,7 +168,7 @@ Two other nuisances look like drift and are worth separating. A **live co-tenant
 
 Given a set of samples from one cell, which number do you report and how do you know a delta is real? The default answer of the engine's two instruments differs, and both are honest about what they compute. The benchmark reports mean ± sample standard deviation over the measured reps. The speculative verifier reports the **median** and the 10th and 90th percentiles, keeping the full sample list in its output:
 
-<!-- code: crates/minfer-cli/src/spec_verify.rs::measure_phase@c1f34c6 -->
+<!-- code: crates/minfer-cli/src/spec_verify.rs::measure_phase@e004e97 -->
 ```rust
     let mut sorted = samples_ms.clone();
     sorted.sort_by(|a, b| a.total_cmp(b));

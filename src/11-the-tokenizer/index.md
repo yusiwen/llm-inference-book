@@ -125,7 +125,7 @@ The engine's loop at the baseline is not a scan. The merge table is compiled onc
 every operand and every result is interned to a `u32` symbol id, and a rule is keyed by the pair of ids - so the
 hot loop hashes two integers instead of cloning two strings.
 
-<!-- code: src/tokenizer.rs::BpeMerges@c1f34c6 -->
+<!-- code: src/tokenizer.rs::BpeMerges@e004e97 -->
 ```rust
 /// The BPE merge table compiled for the encode loop (#1092).
 ///
@@ -160,7 +160,7 @@ fallback. The replay is a doubly-linked list of symbol ids plus a min-heap of `(
 A merge touches only its two neighbouring pairs, and a candidate the merge invalidated is skipped when it
 surfaces:
 
-<!-- code: src/tokenizer.rs::merge_symbols@c1f34c6 -->
+<!-- code: src/tokenizer.rs::merge_symbols@e004e97 -->
 ```rust
     /// Replay the merge rules over `symbols`.
     ///
@@ -322,7 +322,7 @@ and the file names which one to use in a single string: `tokenizer.ggml.pre`, wh
 `qwen2`. The expression itself is not in the file. This is the first of the two things the file leaves out,
 and the engine carries it as an enum of dialects:
 
-<!-- code: src/tokenizer.rs::PreTokenizer@c1f34c6 -->
+<!-- code: src/tokenizer.rs::PreTokenizer@e004e97 -->
 ```rust
 pub enum PreTokenizer {
     /// `qwen2` (aliases: `deepseek-r1-qwen`): Qwen2 / Qwen2.5 / Qwen3.
@@ -421,7 +421,7 @@ model than `Héllo` typed with a precomposed one - a difference the user cannot 
 
 The engine decides this from the pre-tokenizer family, because the file does not say:
 
-<!-- code: src/tokenizer.rs::Tokenizer::applies_nfc@c1f34c6 -->
+<!-- code: src/tokenizer.rs::Tokenizer::applies_nfc@e004e97 -->
 ```rust
 /// Whether the input is normalized to NFC: true when the file's
 /// pre-tokenizer rule declares one (ADR-0044). SentencePiece has no rule, and
@@ -447,7 +447,7 @@ copying every prompt to satisfy a normalizer that will not change it is a waste 
 normalizer itself is a hand-written implementation - decomposition tables, canonical ordering by combining
 class, then recomposition - with a fast test in front of it:
 
-<!-- code: src/tokenizer/nfc.rs::needs_normalization@c1f34c6 -->
+<!-- code: src/tokenizer/nfc.rs::needs_normalization@e004e97 -->
 ```rust
 /// Whether `input` can change under NFC at all: a character that decomposes
 /// (canonically), a combining mark that may need reordering, a conjoining jamo
@@ -536,7 +536,7 @@ the file, never inferred from its name* - and it is why the table above, not a s
 
 The engine scans for specials first, earliest position wins:
 
-<!-- code: src/tokenizer.rs::Tokenizer::encode@c1f34c6 -->
+<!-- code: src/tokenizer.rs::Tokenizer::encode@e004e97 -->
 ```rust
 pub fn encode(&self, text: &str) -> Vec<u32> {
     let normalized = self.normalized(text);
@@ -578,7 +578,7 @@ Now the other half: what happens to a character that the merge loop cannot build
 vocabulary the answer is arithmetic - all 256 bytes have tokens, so any string can be represented exactly - and
 the engine verifies that at load time and refuses to run without it:
 
-<!-- code: src/tokenizer.rs::byte_fallback@c1f34c6 -->
+<!-- code: src/tokenizer.rs::byte_fallback@e004e97 -->
 ```rust
 /// One token per byte of a byte-encoded piece.
 ///
@@ -639,7 +639,7 @@ what is special, exactly as the paragraph above argues.
 A file that declares no vocabulary at all is the third case, and the engine refuses text tokenization rather
 than inventing ids for it. The `decode_checked` entry point spells the refusal out:
 
-<!-- code: src/tokenizer.rs::Tokenizer::decode_checked@c1f34c6 -->
+<!-- code: src/tokenizer.rs::Tokenizer::decode_checked@e004e97 -->
 ```rust
 pub fn decode_checked(&self, ids: &[u32]) -> Result<Vec<u8>, String> {
     if self.model == TokenizerModel::None {
@@ -706,7 +706,7 @@ can be split across two ids - the holdback example below is exactly that, four b
 A decoder that hands its bytes to the terminal as they arrive prints three invalid bytes, and the terminal shows
 replacement characters. The engine's holdback is a byte scanner and nothing more:
 
-<!-- code: src/tokenizer.rs::complete_utf8_prefix_len@c1f34c6 -->
+<!-- code: src/tokenizer.rs::complete_utf8_prefix_len@e004e97 -->
 ```rust
 /// character boundary.
 ///

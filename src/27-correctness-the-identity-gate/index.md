@@ -37,7 +37,7 @@ That changes what a test has to be. A test for an inference engine cannot ask "d
 
 The engine this book follows does exactly that in its pinned real-model gate. The test runs the production decode loop over a recorded prompt and compares the continuation ids with the fixture:
 
-<!-- code: src/models/tests.rs::llama_greedy_tokens_match_the_pinned_llama_cpp_reference@c1f34c6 -->
+<!-- code: src/models/tests.rs::llama_greedy_tokens_match_the_pinned_llama_cpp_reference@e004e97 -->
 ```rust
     let class = match model.device() {
         Device::Cpu => None,
@@ -99,7 +99,7 @@ A fixture with expected outputs is half a fixture if it does not also pin **whic
 
 The engine hashes in 8 MiB chunks and compares the digest against the fixture's `sha256` field:
 
-<!-- code: src/models/tests.rs::sha256_of@c1f34c6 -->
+<!-- code: src/models/tests.rs::sha256_of@e004e97 -->
 ```rust
 fn sha256_of(path: &std::path::Path) -> std::io::Result<String> {
     use sha2::{Digest, Sha256};
@@ -119,7 +119,7 @@ fn sha256_of(path: &std::path::Path) -> std::io::Result<String> {
 ```
 <!-- /code -->
 
-<!-- code: src/models/tests.rs::llama_greedy_tokens_match_the_pinned_llama_cpp_reference@c1f34c6 -->
+<!-- code: src/models/tests.rs::llama_greedy_tokens_match_the_pinned_llama_cpp_reference@e004e97 -->
 ```rust
     let path = std::path::PathBuf::from(path);
     let want_sha = fx["sha256"].as_str().expect("sha256");
@@ -148,7 +148,7 @@ The default comparison in the contract is not "close enough", it is **equality o
 
 The code names its classes in one function, and the CPU arm is the proof that the default really is zero:
 
-<!-- code: src/models/qwen2/graph/tests.rs::cross_shape_tolerance@c1f34c6 -->
+<!-- code: src/models/qwen2/graph/tests.rs::cross_shape_tolerance@e004e97 -->
 ```rust
 fn cross_shape_tolerance() -> f32 {
     #[cfg(feature = "cuda")]
@@ -169,7 +169,7 @@ The elided comment on the Metal arm gives the class's stated cause (a batched fo
 
 Two things follow for the reader's own suite. First, the name of a test should let a reader see the bar without reading the assertion: the engine names gates `*_bitwise*`, `*matches_the_cpu_reference*` or `*_is_a_named_tolerance_class`, and ADR-0010 makes that a convention for exactly this reason. Second, **a gate that has never failed has not been shown to test anything.** GATE-CONTRACT rule 3 asks for mutation evidence: break the implementation (not the test), watch the gate go red, revert. The engine pays for that discipline with one seam:
 
-<!-- code: src/testfail.rs::guard@c1f34c6 -->
+<!-- code: src/testfail.rs::guard@e004e97 -->
 ```rust
 pub fn guard(site: &str) -> Result<(), String> {
     if requested(site) {
@@ -196,7 +196,7 @@ The engine has three instruments, at three resolutions, and they answer differen
 
 **Per-layer state and graph dumps.** Setting `MINFER_GRAPH_DUMP` makes the model's forward write raw f32 files: logits, a handful of early node outputs, and every layer's K and V regions. The comment on the loop says why both halves of the cache are written: persistent buffers are always live, so the dumps are reliable for a layer bisection between two backends.
 
-<!-- code: src/models/qwen2/graph.rs::forward_batch@c1f34c6 -->
+<!-- code: src/models/qwen2/graph.rs::forward_batch@e004e97 -->
 ```rust
         if let Some(dir) = crate::config::get().graph_dump.clone() {
             static DUMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -236,7 +236,7 @@ The elisions are the byte-packing loop that writes the logits file, and the two 
 
 **Per-node trace.** `MINFER_TRACE=<path>` records every executed node's output statistics (min, max, mean, absolute mean) and a strided sample of its values, one JSON document per run; the visualizer and the live SSE view (`/viz/events`, `src/live.rs::record_node`) consume the same data. The recording function shows the shape of the cheap version:
 
-<!-- code: src/trace.rs::record_node@c1f34c6 -->
+<!-- code: src/trace.rs::record_node@e004e97 -->
 ```rust
 pub fn record_node(
     id: usize,
@@ -292,7 +292,7 @@ A test suite is an instrument, so its own numbers are measurements: on this box,
 
 The checker's own help text is the honest limit, and the engine asserts that `--help` contains it:
 
-<!-- code: scripts/check_baselines.py::HELP_LIMIT@c1f34c6 -->
+<!-- code: scripts/check_baselines.py::HELP_LIMIT@e004e97 -->
 ```python
 HELP_LIMIT = (
     "What it proves: the prose agrees with scripts/test-baselines.toml, and (in "
@@ -306,7 +306,7 @@ That is the same limit every gate in this chapter has: structure can be checked 
 
 There is a second half to a suite recording itself: **which paths actually ran**. A test that says "the vectorized dot was used" by asking the dispatch function which branch it believes is self-certifying; the path could be wrong in the same way on both sides, or the report could be stale. The engine's observation half is a counter bumped by the chokepoint itself:
 
-<!-- code: src/testfail.rs::note_checked@c1f34c6 -->
+<!-- code: src/testfail.rs::note_checked@e004e97 -->
 ```rust
 pub fn note_checked(site: &'static str) {
     CHECKED.with(|c| {

@@ -54,7 +54,7 @@ reused, what "stop" means, and what the cache looks like after an interruption.
 
 The single-shot loop lives in one module, and its doc comment is the shortest honest description of what it does:
 
-<!-- code: src/engine/generate.rs::generate@c1f34c6 -->
+<!-- code: src/engine/generate.rs::generate@e004e97 -->
 ```rust
 //! The CLI keeps the presentation (prompt rendering, the think-block
 //! highlighter, the stats lines); this module keeps the inference: the prefill,
@@ -124,7 +124,7 @@ single token, which is Chapter 5's bandwidth argument arriving as a wall-clock n
 
 The cache's contract is one sentence, and it is worth reading as a specification rather than a comment:
 
-<!-- code: src/graph/cache.rs::GraphCache@c1f34c6 -->
+<!-- code: src/graph/cache.rs::GraphCache@e004e97 -->
 ```rust
 //!
 //! Mirrors llama.cpp's `llm_graph_params::allow_reuse` + `llm_graph_result`
@@ -171,7 +171,7 @@ number of builds to be independent of N. Anything else means the parameters carr
 
 A conversation is the same loop with a longer-lived cache and a harder invariant:
 
-<!-- code: src/conversation.rs::conversation@c1f34c6 -->
+<!-- code: src/conversation.rs::conversation@e004e97 -->
 ```rust
 //! Core of the CLI multi-turn conversation session (docs/CLI-CONVERSATION-PLAN.md).
 //!
@@ -240,7 +240,7 @@ One exchange already writes both files, so the save happens on **exit**, not on 
 A loop can end for more reasons than "it finished", and an engine that returns a string has thrown that
 information away. This one returns a record:
 
-<!-- code: src/engine/generate.rs::GenerateOutcome@c1f34c6 -->
+<!-- code: src/engine/generate.rs::GenerateOutcome@e004e97 -->
 ```rust
 /// What the run produced, for the caller's report.
 #[derive(Debug, Default)]
@@ -273,7 +273,7 @@ before `n_predict`, and `hit_n_predict` is false by construction in that case.
 
 Cancellation itself is a shared token with a documented boundary:
 
-<!-- code: src/cancel.rs::CancelToken@c1f34c6 -->
+<!-- code: src/cancel.rs::CancelToken@e004e97 -->
 ```rust
 //! The cancellation handle both generation paths share (#796, #800).
 //!
@@ -335,7 +335,7 @@ conversation tries to exceed it is a policy question, and this engine has three 
 The single-shot path sizes the region to at least the prompt, and then asserts inside the builder rather than
 writing past the end:
 
-<!-- code: src/engine.rs::Engine::generate@c1f34c6 -->
+<!-- code: src/engine.rs::Engine::generate@e004e97 -->
 ```rust
         // the regions are actually built for.
         let ctx = params
@@ -350,7 +350,7 @@ writing past the end:
 
 and the assertion it can reach:
 
-<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::forward_cached@c1f34c6 -->
+<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::forward_cached@e004e97 -->
 ```rust
         debug_assert!(n_out <= nt);
         // Out-of-range positions would write past the KV regions (which are
@@ -386,7 +386,7 @@ without either saying which one it is.
 A loop that only exists inside `main.rs` is a program, not an engine. The line between the two is drawn in the
 crate root:
 
-<!-- code: src/lib.rs::tiers@c1f34c6 -->
+<!-- code: src/lib.rs::tiers@e004e97 -->
 ```rust
 //!
 //! # Tiers
@@ -406,7 +406,7 @@ described as "one token at a time" is the same loop a library host runs.
 
 The second half of that payoff is configuration, and it is where engines usually rot:
 
-<!-- code: src/config.rs::EngineConfig@c1f34c6 -->
+<!-- code: src/config.rs::EngineConfig@e004e97 -->
 ```rust
 //! Process-wide engine configuration (#763 S4).
 //!
