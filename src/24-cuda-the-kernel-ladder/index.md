@@ -355,8 +355,12 @@ without its unused sum term, quantised once per GEMM and since #1002 produced in
 rather than by a separate pass. The padded plane is a pure permutation of the raw one (its packing has a bijection
 test), it is default-on for the Q8_0 arm at the baseline, and every face keeps a raw fallback - which is why three
 layouts can live under one instruction without changing a token id. The nearby K-quant planes are governed by a
-narrower rule: a Q5_K `W_dsc` plane is admitted only for a MatMul consumer and stays opt-in (ADR-0085). Each
-optional plane is admitted by the free-memory rule of Chapter 17.
+narrower rule: a Q5_K `W_dsc` plane is admitted only for a MatMul consumer and stays opt-in (ADR-0085), and the
+q4_K `W_dsc` plane is admitted for q4_K and only q4_K, by two gates that both have to hold - the type, because a
+q4_0 payload has q4_K's exact bytes-per-element ratio and only the type gate refuses it, and the payload length,
+which must be *equal* to `od * (id / 256) * 144` rather than merely long enough, so a future shorter payload is
+refused instead of read past the tensor (ADR-0035). Each optional plane is admitted by the free-memory rule of
+Chapter 17.
 
 The thresholds are not universal - they are properties of the machine, the dtype and the kernel, which is why compiling and timing your own ladder is the only way to get yours, and why the one above is the engine's to state, not this instrument's.
 
