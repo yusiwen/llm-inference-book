@@ -95,7 +95,7 @@ If you have only a laptop, you are not locked out: Part 5 becomes reading, and t
 
 Every experiment in this book that needs a particular code path turns it on with an environment variable, and the engine has one place where those variables are read - env set, branch forced, no rebuild:
 
-<!-- code: src/config.rs::EngineConfig::from_env@c1f34c6 -->
+<!-- code: src/config.rs::EngineConfig::from_env@e004e97 -->
 ```rust
 fuse_qkv: !std::env::var("MINFER_NO_FUSE_QKV").map_or(false, |v| v == "1"),
 fuse_ffn: !std::env::var("MINFER_NO_FUSE_FFN").map_or(false, |v| v == "1"),
@@ -182,7 +182,7 @@ git init -b main && git add -A && git commit -m "S0: the workspace"
 
 The tree's manifest is the model, and the version pin is part of it:
 
-<!-- code: Cargo.toml::package@c1f34c6 -->
+<!-- code: Cargo.toml::package@e004e97 -->
 ```toml
 [package]
 name = "minfer"

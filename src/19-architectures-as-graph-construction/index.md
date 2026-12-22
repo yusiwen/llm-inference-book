@@ -105,7 +105,7 @@ Eleven kinds for a dense family, and the per-layer column is exact: `matmul` at 
 layer plus one for the vocabulary. That is why a builder is short - the layer body is a sequence of calls into a
 vocabulary, not a sequence of kernels:
 
-<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@c1f34c6 -->
+<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@e004e97 -->
 ```rust
             let residual = h;
 
@@ -149,7 +149,7 @@ supported, which is a registry question about the op rather than a capability fl
 
 The builder opens by turning the file's hyperparameters into local numbers, and every later shape is one of them:
 
-<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@c1f34c6 -->
+<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@e004e97 -->
 ```rust
     pub fn build(model: &Qwen2Model, params: &GraphParams) -> ComputeGraph {
         let hp = &model.hparams;
@@ -177,7 +177,7 @@ a cell from (Chapters 10 and 18).
 
 The trait forces that request to be answered rather than inherited:
 
-<!-- code: src/models/mod.rs::ModelDef::n_embd_head@c1f34c6 -->
+<!-- code: src/models/mod.rs::ModelDef::n_embd_head@e004e97 -->
 ```rust
     fn n_layer(&self) -> usize;
     fn n_head_kv(&self) -> usize;
@@ -200,7 +200,7 @@ shapes, and not crash - it would produce plausible text with a corrupted attenti
 
 The Qwen3 builder states its own deltas in the module comment, and states the cost of one of them:
 
-<!-- code: src/models/qwen3/graph.rs::Qwen3Graph@c1f34c6 -->
+<!-- code: src/models/qwen3/graph.rs::Qwen3Graph@e004e97 -->
 ```rust
 //! Qwen3 (dense) compute-graph construction + graph forward path.
 //!
@@ -228,7 +228,7 @@ new family's cost: not just lines, but a new fused op in the vocabulary, with it
 
 Where the two deltas live is four lines:
 
-<!-- code: src/models/qwen3/graph.rs::Qwen3Graph::build@c1f34c6 -->
+<!-- code: src/models/qwen3/graph.rs::Qwen3Graph::build@e004e97 -->
 ```rust
             } else {
                 let q = b.matmul(normed, l.wq.as_ref().unwrap(), None);
@@ -276,7 +276,7 @@ counts are 1 and 1 - but tying is not a delta *between* them, it is a delta from
 The row stays because the question a new family raises is "does this one tie?", and the answer lives in the loader
 rather than in the graph:
 
-<!-- code: src/models/qwen2/loader.rs::qwen2::loader::load@c1f34c6 -->
+<!-- code: src/models/qwen2/loader.rs::qwen2::loader::load@e004e97 -->
 ```rust
     // Output norm
     let output_norm = load_one(tn::OUTPUT_NORM);
@@ -292,7 +292,7 @@ rather than in the graph:
 
 The file says what it is in `general.architecture`, and the engine's dispatch is one `match`:
 
-<!-- code: src/models/mod.rs::load_model_configured@c1f34c6 -->
+<!-- code: src/models/mod.rs::load_model_configured@e004e97 -->
 ```rust
     let ctx = &model.parts[0].ctx;
     let arch = ctx
@@ -367,7 +367,7 @@ for, which means the lookup cannot stay a chain of `or_else`.
 The engine has already paid for this lesson once. The two loaders used to carry their own copy of the CUDA
 per-tensor registration rule, and the copies drifted:
 
-<!-- code: src/models/weight_reg.rs::register_cuda_weight@c1f34c6 -->
+<!-- code: src/models/weight_reg.rs::register_cuda_weight@e004e97 -->
 ```rust
 //! The one CUDA per-tensor weight-registration rule shared by the qwen2 and qwen3
 //! loaders (issue #167).

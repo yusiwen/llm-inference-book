@@ -59,7 +59,7 @@ allocates a byte on a device - will this fit - and what it does when the device 
 
 `alloc_graph` runs on every graph (re)build, and its doc comment draws the line everything else follows:
 
-<!-- code: src/graph/alloc.rs::alloc_graph@c1f34c6 -->
+<!-- code: src/graph/alloc.rs::alloc_graph@e004e97 -->
 ```rust
     /// Runs on every graph (re)build: previous liveness buffers are released
     /// back to their pools, while **persistent regions (KV cache) survive** —
@@ -106,7 +106,7 @@ charged the KV region to the arena would count it twice on every rebuild.
 
 Here is the whole algorithm, from the same function:
 
-<!-- code: src/graph/alloc.rs::liveness@c1f34c6 -->
+<!-- code: src/graph/alloc.rs::liveness@e004e97 -->
 ```rust
         // The scheduler executes nodes in BUILD order (node id order — the
         // builder appends sources before consumers), so liveness must use the
@@ -159,7 +159,7 @@ obvious, and each one was a bug:
    parent must therefore stay alive as long as any reader of the view, so its `last_use` is pushed forward
    *through* the view:
 
-<!-- code: src/graph/alloc.rs::extend_through_views@c1f34c6 -->
+<!-- code: src/graph/alloc.rs::extend_through_views@e004e97 -->
 ```rust
 /// Returns the nodes whose liveness actually grew (in walk order, the node
 /// first), so the caller can keep the pool's own deadline in step: `buf_alive`
@@ -194,7 +194,7 @@ something unrelated makes it likely.
 A real allocator does not hand out bytes; it hands out **size classes**. On this engine the ladder is a 1 KiB
 floor, powers of two up to 16 KiB, then 16 KiB steps:
 
-<!-- code: src/graph/allocplan.rs::class_size@c1f34c6 -->
+<!-- code: src/graph/allocplan.rs::class_size@e004e97 -->
 ```rust
 /// The size class `elems` is rounded up to.
 ///
@@ -228,7 +228,7 @@ seven. It is also why the pool's high-water mark is not the peak live set - clas
 two buffers of different classes cannot share even when their live intervals never overlap. The allocator reports
 those numbers itself, per backend:
 
-<!-- code: src/graph/alloc.rs::memory_report@c1f34c6 -->
+<!-- code: src/graph/alloc.rs::memory_report@e004e97 -->
 ```rust
     /// E4's accounting for one backend: what is resident, what is live, the peak, and the
     /// budget the allocator checks against.
@@ -275,7 +275,7 @@ count, is what creates fragmentation.**
 The KV and the arena are what the host holds; the weights are what a device must hold, and they do not always fit.
 The engine's answer separates three states - a measurement, a failed query, and no device at all:
 
-<!-- code: src/graph/allocplan.rs::budget_decision_accounted@c1f34c6 -->
+<!-- code: src/graph/allocplan.rs::budget_decision_accounted@e004e97 -->
 ```rust
 /// Resolve a backend's activation budget from an explicit override and the device's
 /// own memory answer, for callers that have no resident-weight term to charge.
@@ -362,7 +362,7 @@ fallback, and the packed prefill's f16 staging plane, whose alternative route st
 them on "does it fit in total memory" is how a model that would fit turns into a full device; at the baseline
 each is admitted only against the *currently free* bytes, and must leave a reserve behind:
 
-<!-- code: src/graph/allocplan.rs::optional_plane_admitted@c1f34c6 -->
+<!-- code: src/graph/allocplan.rs::optional_plane_admitted@e004e97 -->
 ```rust
 /// #1038: may an optional weight plane of `extra` bytes be registered when `free`
 /// bytes are currently free?

@@ -54,7 +54,7 @@ A layer's arena is one allocation. What a sequence owns inside it is a **reserva
 already a lie the moment two sequences share, because the second one wants rows at *positions* 0..34 that live at
 *cells* 0..34 of a run it does not own. The engine keeps the two ideas apart in the layer's own struct:
 
-<!-- code: src/graph/kvcache.rs::KvLayer@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvLayer@e004e97 -->
 ```rust
 pub struct KvLayer {
     pub k: BufRef,
@@ -95,7 +95,7 @@ loudly instead of writing off the end.
 The translation from position to cell is one function, and its doc comment is where a reader learns that the
 identity is a *special case*:
 
-<!-- code: src/graph/kvcache.rs::KvCache::cells_for@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::cells_for@e004e97 -->
 ```rust
     /// Host-side `position -> cell` resolution for `layer`.
     ///
@@ -151,7 +151,7 @@ A second sequence may **read** a donor's rows in place. The slot records how man
 they start at, and - this is the field that makes the rest of the chapter work - how many positions it has
 *written*, because a borrowed row carries the donor's stamp and not its own:
 
-<!-- code: src/graph/kvcache.rs::SeqSlot@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::SeqSlot@e004e97 -->
 ```rust
 pub struct SeqSlot {
     pub start: usize,
@@ -170,7 +170,7 @@ pub struct SeqSlot {
 zero rows, a sequence sharing with itself, a donor that has not written the rows asked for, a destination that is
 already borrowing:
 
-<!-- code: src/graph/kvcache.rs::KvCache::share_prefix@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::share_prefix@e004e97 -->
 ```rust
     /// C8b S2: let `dst` read the first `rows` positions of `src` **in place**.
     ///
@@ -218,7 +218,7 @@ first thing to check on any cache you write - and it is the first thing that was
 
 The release path is four lines, and they are the contract:
 
-<!-- code: src/graph/kvcache.rs::KvCache::release_seq@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::release_seq@e004e97 -->
 ```rust
     /// Release everything `seq` reserved and owned; returns the freed capacity.
     ///
@@ -248,7 +248,7 @@ they reported a cache whose two views of free space disagreed:
   be placed over. The code now pins the donor instead, and `set_cap` refuses the release that would leave a share
   uncovered:
 
-<!-- code: src/graph/kvcache.rs::KvCache::set_cap@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::set_cap@e004e97 -->
 ```rust
     /// Set `seq`'s reservation to `cap` cells and return the compaction plan that
     /// reconciles the arena (C7b).
@@ -296,7 +296,7 @@ may not go below the rows already written (space can never be traded for data), 
 arena cannot hold every reservation at once - capacity has to come from *somewhere*, and choosing what to reclaim
 is the caller's decision, not the allocator's:
 
-<!-- code: src/graph/kvcache.rs::KvCache::set_cap@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::set_cap@e004e97 -->
 ```rust
         if cap < slot.cap {
             // Only the rows in its *own* run bound the shrink: a shared prefix lives
@@ -319,7 +319,7 @@ When the arena has holes the fix is compaction: pack the reservations down from 
 what moved. The planner walks the runs in cell order and emits a move only when a run is not already where the
 cursor is:
 
-<!-- code: src/graph/kvcache.rs::KvCache::compaction_plan@c1f34c6 -->
+<!-- code: src/graph/kvcache.rs::KvCache::compaction_plan@e004e97 -->
 ```rust
     /// The moves that compact the live runs **downward**, in application order.
     ///
@@ -373,7 +373,7 @@ of a compaction in one table: the addresses changed, the bytes did not. A defrag
 bigger hole while changing a row is a data-corruption bug that surfaces as fluently wrong text three chapters
 later, so the invariant is not "it ran" but "the rows are the same rows".
 
-<!-- code: src/graph/alloc.rs::GraphAllocator::kv_defrag@c1f34c6 -->
+<!-- code: src/graph/alloc.rs::GraphAllocator::kv_defrag@e004e97 -->
 ```rust
     pub fn kv_defrag(&mut self, need: Option<usize>) -> Result<KvDefragReport, String> {
         let before = self.kv.arena_stats();
@@ -406,7 +406,7 @@ Chapter 10 established the surprising part: a cell is a fixed number of **f32 wo
 same region and f16 only halves the *payload* read. This chapter adds the operational half - what the engine will
 and will not run, and who decides:
 
-<!-- code: src/graph/kvformat.rs::KvFormat::supports@c1f34c6 -->
+<!-- code: src/graph/kvformat.rs::KvFormat::supports@e004e97 -->
 ```rust
     /// Whether this device has kernels that read a region in this format.
     ///
@@ -440,7 +440,7 @@ The measured gap between the three formats, on one model at one context, is why 
 A KV session is not a memory dump. It is a file with a magic number, a version, a flag word, the geometry it was
 written for, the rows, the arena bookkeeping that says who owns what, and a checksum over all of it:
 
-<!-- code: src/graph/kvsession.rs::MAGIC@c1f34c6 -->
+<!-- code: src/graph/kvsession.rs::MAGIC@e004e97 -->
 ```rust
 pub const MAGIC: [u8; 8] = *b"MINFERKV";
 /// Container version. A reader refuses anything else, loudly.
@@ -484,7 +484,7 @@ nobody wrote before is not one. That is the distinction to carry into your own f
 
 The writer's field order *is* the layout, and it is short enough to read as an offset table:
 
-<!-- code: src/graph/kvsession.rs::KvSessionWriter::create@c1f34c6 -->
+<!-- code: src/graph/kvsession.rs::KvSessionWriter::create@e004e97 -->
 ```rust
     pub fn create(path: &Path, header: &KvSessionHeader) -> Result<Self, String> {
         let file = File::create(path)

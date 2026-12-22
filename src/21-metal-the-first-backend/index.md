@@ -59,7 +59,7 @@ The split is not decoration. `src/metal/` owns the Metal runtime, the shader lib
 
 The executor's own state is where the seam becomes visible:
 
-<!-- code: src/graph/metal_backend.rs::MetalBackend@c1f34c6 -->
+<!-- code: src/graph/metal_backend.rs::MetalBackend@e004e97 -->
 ```rust
 pub struct MetalBackend {
     state: &'static MpsState,
@@ -88,7 +88,7 @@ A GPU dispatch is cheap; a *submission* is not. Committing a command buffer has 
 
 The command buffer is created lazily on the first operation of a split, and the returned reference is `'static` even though it lives in the backend - a leaked box, because the borrow checker and the encoder's own lifetime do not want to agree:
 
-<!-- code: src/graph/metal_backend.rs::cb@c1f34c6 -->
+<!-- code: src/graph/metal_backend.rs::cb@e004e97 -->
 ```rust
     /// The current split's command buffer (created on first op of a split).
     /// The box is leaked, so the returned reference is 'static and does not
@@ -111,7 +111,7 @@ A leaked box is a real cost - the memory is never reclaimed - and here it is the
 
 **Submission has to be able to fail.** This is the part every tutorial skips, and it is the part that costs days when it is missing. A GPU can hang - a driver fault, a bad shader, a hardware problem - and the naive submit waits forever, which turns one broken kernel into a process that cannot be killed politely. minfer waits with a bound, then asks the command buffer what happened, and reports the last few dispatches it encoded:
 
-<!-- code: src/metal/encode.rs::submit@c1f34c6 -->
+<!-- code: src/metal/encode.rs::submit@e004e97 -->
 ```rust
     pub fn submit(self) -> Result<(), String> {
         if self.enc_open {
@@ -147,7 +147,7 @@ On Apple silicon, the CPU and the GPU share memory. That single fact removes the
 
 The GGUF file is mapped, not read: the loader holds an `mmap` of each shard, and the weights are slices of it. Metal can wrap a range of host memory as a GPU buffer *without copying*, provided the base address is page-aligned - which `mmap` guarantees, and which the code asserts rather than hopes:
 
-<!-- code: src/metal/runtime.rs::register_part@c1f34c6 -->
+<!-- code: src/metal/runtime.rs::register_part@e004e97 -->
 ```rust
     pub fn register_part(&self, data: &[u8], owner: crate::gguf::PartBytes) {
 ```
@@ -155,7 +155,7 @@ The GGUF file is mapped, not read: the loader holds an `mmap` of each shard, and
 
 Forty lines follow, and three of them are the whole idea:
 
-<!-- code: src/metal/runtime.rs::register_part@c1f34c6 -->
+<!-- code: src/metal/runtime.rs::register_part@e004e97 -->
 ```rust
                     let page = 16384; // macOS page size on Apple Silicon
                     debug_assert!(base % page == 0, "mmap'd GGUF part not page-aligned");
@@ -202,7 +202,7 @@ The smallest set is three: a **copy** (the embedding lookup and KV moves), a **n
 
 Here is the copy, in full, because a shader is short enough to read:
 
-<!-- code: src/metal/kernels/f32.metal::kernel_get_rows_f32_embed@c1f34c6 -->
+<!-- code: src/metal/kernels/f32.metal::kernel_get_rows_f32_embed@e004e97 -->
 ```rust
 kernel void kernel_get_rows_f32_embed(
     device const float * weights [[buffer(0)]],
@@ -251,7 +251,7 @@ Three rules, each of which is a bug somebody has shipped.
 
 **Never compute the wrong thing quietly.** A backend is handed operations it may not be able to express, and the choice is between refusing and approximating. minfer refuses, in a function whose comments read like a design record:
 
-<!-- code: src/graph/metal_backend.rs::supports_op@c1f34c6 -->
+<!-- code: src/graph/metal_backend.rs::supports_op@e004e97 -->
 ```rust
         // D1: Metal's kernels take a buffer and a length, with no element
         // offset, so it can only express an *exact* view (offset 0 == the
@@ -268,7 +268,7 @@ This is the per-engine gate of ADR-0006 in its smallest form: the backend answer
 
 **Never hide a switch.** Every launch decision in this backend is a named policy with a measured justification and an environment variable that turns it off:
 
-<!-- code: src/metal/policy.rs::rms_norm_256_enabled@c1f34c6 -->
+<!-- code: src/metal/policy.rs::rms_norm_256_enabled@e004e97 -->
 ```rust
 pub fn rms_norm_256_enabled() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

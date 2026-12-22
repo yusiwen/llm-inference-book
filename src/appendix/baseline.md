@@ -1,31 +1,31 @@
 # The minfer Baseline
 
-> - **Status**: written - the mechanism is in place and exercised; three baselines are recorded so far.
+> - **Status**: written - the mechanism is in place and exercised; four baselines are recorded so far.
 > - **Rule of this book**: a sentence about what minfer *currently* does is dated by the baseline below. A sentence about what an engine *must* do is not.
 
-minfer is not finished, and pretending otherwise would make this book wrong within a month. It also moves fast: **1118 commits in the last 90 days** and 166 in the last week, measured at the baseline with
+minfer is not finished, and pretending otherwise would make this book wrong within a month. It also moves fast: **1111 commits in the last 90 days** and 166 in the last week, measured at the baseline with
 
 ```bash
-git -C <minfer> rev-list --count --since=2026-09-22 --until=2026-12-22 c1f34c6   # 1118
-git -C <minfer> rev-list --count --since=2026-12-14 --until=2026-12-22 c1f34c6   # 166
+git -C <minfer> rev-list --count --since=2026-09-22 --until=2026-12-22 e004e97   # 1111
+git -C <minfer> rev-list --count --since=2026-12-14 --until=2026-12-22 e004e97   # 166
 ls docs/adr/[0-9]*.md | wc -l                                                    # 85, all added in that window
 ```
 
-Of the **142 distinct minfer paths this book cites** (174 citations, 172 resolving and two deliberate unresolved audit findings), 56 - 39 per cent - were touched in the 30 days ending at the baseline, and 138 (97 per cent) in the 90 days (`git -C <minfer> log --since=2026-11-21 --until=2026-12-22 --oneline c1f34c6 -- <path>` per path; the 90-day window starts 2026-09-22). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
+Of the **142 distinct minfer paths this book cites** (174 citations, 172 resolving and two deliberate unresolved audit findings), 56 - 39 per cent - were touched in the 30 days ending at the baseline, and 138 (97 per cent) in the 90 days (`git -C <minfer> log --since=2026-11-21 --until=2026-12-22 --oneline e004e97 -- <path>` per path; the 90-day window starts 2026-09-22). Chasing `master` would mean rewriting citations every week and never finishing a chapter. So the book pins a baseline and moves it deliberately.
 
 ## The pinned baseline
 
 | Field | Value |
 |---|---|
-| Commit | `c1f34c68542fbb864a64fb4220d197ea2493a667` |
-| Describe | `v0.0.9-421-gc1f34c6` |
-| Date | 2026-12-21 |
-| Why this one | the tokenizer's merge loop stops being quadratic - a compiled merge table replayed with a heap, which is the cost this book had measured and named as the engine's own - and the CUDA Q8_0 prefill GEMM closes its gap with the padded 48-byte plane, the producer fusions and a device-chosen staging depth |
+| Commit | `e004e97db387fa3e99d4a3ad715cf0a0ef1e4f38` |
+| Describe | `v0.0.9-424-ge004e97` |
+| Date | 2026-12-22 |
+| Why this one | docs only, three commits on from the previous baseline: the CUDA backend's eight optional weight planes are now tabulated class by class in the project's memory-policy page (minfer#1097), which is the catalog this book's Chapter 24 cites |
 | Recorded in | [`minfer.lock`](https://github.com/yusiwen/llm-inference-book/blob/main/minfer.lock) - the only file that holds the hash |
 
 ```bash
 git clone https://github.com/yusiwen/minfer && cd minfer
-git checkout c1f34c68542fbb864a64fb4220d197ea2493a667
+git checkout e004e97db387fa3e99d4a3ad715cf0a0ef1e4f38
 cargo build --release                 # CPU + Metal on macOS
 cargo build --release --features cuda # on an NVIDIA machine
 ```
@@ -87,6 +87,7 @@ One row per move. Never edit an old row: the ledger is a log, and a log that get
 | 1 | `88ffa5d` | `v0.0.9-118` | 2026-11-11 | initial baseline: the tree the outline, the reference index and the CUDA audit were written against | - |
 | 2 | `e844591` | `v0.0.9-134` | 2026-11-16 | prefix sharing stopped being a comment and became an enforced invariant (a live share pins its donor's run, a compaction cannot place a run over one, the store refuses to write a lent prefix), and the six `measure:` tests the KV chapter is built on landed | no citation moved (the drift report found 0); the counts above and on [Measurements](measurements.md) were re-derived |
 | 3 | `c1f34c6` | `v0.0.9-421` | 2026-12-21 | the tokenizer's merge loop becomes a compiled table replayed with a heap (minfer#1092), and the CUDA Q8_0 prefill GEMM closes its gap to llama.cpp through the padded plane, producer fusion and a device-chosen staging depth; 287 commits, 91 new step records and two new ADRs since row 2 | no citation moved (0 address drift, 174 citations, the same two deliberate unresolved); five excerpts re-quoted (ch 11 `BpeMerges`/`merge_symbols`, ch 17 `memory_report`, `budget_decision_accounted` and `optional_plane_admitted`, ch 19 `Qwen2Graph::build`, ch 24 `mmq_nt_kernel`) and the prose that described them rewritten; ch 16's matrix row and refusal cases, ch 24's staging views, ch 26's campaign counts and the two ADR-less tables re-derived |
+| 4 | `e004e97` | `v0.0.9-424` | 2026-12-22 | docs only: minfer#1097 tabulates the eight optional CUDA weight planes in `docs/MEMORY-POLICY-DESIGN.md` section 1.1 (class, layout, size, consumer, gate) and repoints the roadmap anchors after it; three commits | no citation moved (0 address drift, 174 citations, the same two deliberate unresolved, every count in `minfer.lock` unchanged); all 191 excerpts re-vendored at the new commit and re-pinned; the two window counts on this page re-derived with the printed commands (the 90-day count reads 1111 at this ref) |
 
 ## The rule this page exists for
 

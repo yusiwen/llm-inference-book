@@ -55,7 +55,7 @@ The fix is to notice that the softmax's two statistics can be maintained increme
 
 Here it is in the engine, operating on tensor-core fragments rather than on a shared array:
 
-<!-- code: src/cuda/kernels/attention_prefill.cu::fa_prefill_kv@c1f34c6 -->
+<!-- code: src/cuda/kernels/attention_prefill.cu::fa_prefill_kv@e004e97 -->
 ```cpp
         // Fragment-resident online softmax. Each lane holds fragment rows r0/r1
         // at cols c0, c0+1, c0+8, c0+9 in every fc[cc]; the 4 lanes (l=0..3)
@@ -75,7 +75,7 @@ Chapter 10 built prefill attention in Rust, and the comparison is worth making e
 
 The device version's inner step is one tensor-core instruction per tile:
 
-<!-- code: src/cuda/kernels/attention_prefill.cu::fa_prefill_kv@c1f34c6 -->
+<!-- code: src/cuda/kernels/attention_prefill.cu::fa_prefill_kv@e004e97 -->
 ```cpp
                 wmma::mma_sync(fc[cc], fa, fb[cc], fc[cc]);
 ```
@@ -114,7 +114,7 @@ That is not a defect in the kernel; it is the shape of the problem, and it is wh
 
 The engine keeps the dtype variants of this path as *structural mirrors*, which is the discipline that makes a fused tail testable at all - the f16 cache version differs from the f32 one only in how a cache row is loaded:
 
-<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_f32_f16kv@c1f34c6 -->
+<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_f32_f16kv@e004e97 -->
 ```cpp
 template <bool CAUSAL, bool MAP>
 __global__ void gqa_attn_f32_f16kv(
@@ -139,7 +139,7 @@ The cache's layout is Chapter 18's subject; what changes on a device is that it 
 
 The lesson's own measurement is the argument for the next trick. 9.5 GB/s of effective bandwidth on a device that can do 247 says the kernel is latency-bound with one block; the fix is to give the work to every SM at once:
 
-<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_split_partial@c1f34c6 -->
+<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_split_partial@e004e97 -->
 ```cpp
 template <int LAYOUT, bool CAUSAL, bool MAP, bool Q8DP4A = false, bool Q8WIDE = false>
 __global__ void gqa_attn_split_partial(
@@ -156,7 +156,7 @@ __global__ void gqa_attn_split_partial(
 
 **Split-KV**: cut the cache into `ATTN_SPLITS` spans, let each block own one span, and write a *partial* answer per split. The partial cannot be just a weighted sum, because softmax is not linear - each split has to record its own max, its own sum, and its own weighted values. That is exactly the online-softmax state from Lesson 1, and the reduction after it is the same correction applied to whole splits:
 
-<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_split_combine@c1f34c6 -->
+<!-- code: src/cuda/kernels/attention_decode.cu::gqa_attn_split_combine@e004e97 -->
 ```cpp
     float gmx = -INFINITY;
     for (int sp = 0; sp < ATTN_SPLITS; sp++)
@@ -199,7 +199,7 @@ The mechanics: `cudaStreamBeginCapture` on a stream, launch the kernels as usual
 
 minfer's own code records the failure mode of the graph's *lifetime*, which is the same discipline Chapter 23 was about:
 
-<!-- code: src/cuda.rs::graph_destroy_failure_message@c1f34c6 -->
+<!-- code: src/cuda.rs::graph_destroy_failure_message@e004e97 -->
 ```rust
 pub fn graph_destroy_failure_message(err: i32) -> String {
     format!(
