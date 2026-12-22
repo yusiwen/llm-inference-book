@@ -5,7 +5,7 @@
 
 minfer keeps **85 architecture decision records** (ADRs) in `docs/adr/`. An ADR is one page that says: here is a decision, here is what it rules out, here is what would make us revisit it. They are the project's most reusable artifact, because an engine is mostly a pile of decisions that were expensive to make and cheap to forget.
 
-The titles come from the ADR files at the pinned baseline, and the "used in" column is maintained from the chapters that cite each number. **38 of the 85 are cited somewhere in this book**; the rest govern parts of the project this book does not follow (tooling, packaging, the visualizer) and are left visible so the map does not pretend to be complete.
+The titles come from the ADR files at the pinned baseline, and the "used in" column is maintained from the chapters that cite each number. **39 of the 85 are cited somewhere in this book**; the rest govern parts of the project this book does not follow (tooling, packaging, the visualizer) and are left visible so the map does not pretend to be complete.
 
 | ADR | Title | Chapters that use it |
 |---|---|---|
@@ -43,7 +43,7 @@ The titles come from the ADR files at the pinned baseline, and the "used in" col
 | 0032 | 0032. The packed-KV staging window is f32, not f16 | 18 |
 | 0033 | 0033. The CUDA pool recycles exact byte lengths, never frees, and reports OOM as an error | - |
 | 0034 | 0034. The smem opt-in is an eager pre-warm by construction, with the lazy path as defence in depth | - |
-| 0035 | 0035. The q4_K dsc plane is admitted by two gates, and the payload test is equality | - |
+| 0035 | 0035. The q4_K dsc plane is admitted by two gates, and the payload test is equality | 24 |
 | 0036 | 0036. bf16 weights get their own device kernels, not a dtype flag on the f16 ones | - |
 | 0037 | 0037. A Metal weight dtype a kernel cannot consume is refused, never run as a wrong kernel | 21 |
 | 0038 | 0038. The per-tensor registration dispatch is one shared rule, not a copy per loader | 19 |
