@@ -214,6 +214,14 @@
   },
   {
    "pages": [
+    "ch 24"
+   ],
+   "path": "docs/CUDA-BACKEND-DESIGN.md",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
     "appendix/home",
     "ch 22",
     "ch 24",
@@ -306,7 +314,8 @@
   {
    "pages": [
     "appendix/home",
-    "ch 17"
+    "ch 17",
+    "ch 24"
    ],
    "path": "docs/MEMORY-POLICY-DESIGN.md",
    "resolved": true,
@@ -675,6 +684,30 @@
    "path": "src/cuda/methods/policy.rs",
    "resolved": true,
    "symbol": null
+  },
+  {
+   "pages": [
+    "ch 24"
+   ],
+   "path": "src/cuda/methods/weights.rs",
+   "resolved": true,
+   "symbol": null
+  },
+  {
+   "pages": [
+    "ch 17"
+   ],
+   "path": "src/cuda/methods/weights.rs",
+   "resolved": true,
+   "symbol": "begin_optional_plane_plan"
+  },
+  {
+   "pages": [
+    "ch 24"
+   ],
+   "path": "src/cuda/methods/weights.rs",
+   "resolved": true,
+   "symbol": "plane_budget_ok"
   },
   {
    "pages": [

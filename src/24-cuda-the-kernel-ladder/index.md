@@ -362,6 +362,33 @@ which must be *equal* to `od * (id / 256) * 144` rather than merely long enough,
 refused instead of read past the tensor (ADR-0035). Each optional plane is admitted by the free-memory rule of
 Chapter 17.
 
+Those three faces are the Q8_0 arm's story, and the K-quant arms carry their own derived faces. The complete set at
+the baseline is **eight classes**, and the exhaustive list is the eight `plane_budget_ok` tags in
+`src/cuda/methods/weights.rs`. Every one of them is a cache or a pre-expansion copy, never a requirement: the raw
+bytes serve any consumer when a plane is absent. Read `id` as the GGUF `ne[0]` (input width), `od` as the `ne[1]`
+(output rows), `nb = id / 32`, `nbe = ceil(id / 256)` and `dpl_row = (nbe * 210 + 15) & ~15`; sizes are in bytes.
+
+| Plane | Layout and purpose | Size | Consumer | Default and gate |
+|---|---|---|---|---|
+| `q6k_dpl` | Q6_K decode dense split plane: the row's `ql`, `qh`, `sc` and `d` fields packed per row and 16-byte aligned, which removes the 14 dead pad bytes of the 224-byte row | `od * dpl_row` | q6_K decode MMVQ | on; `MINFER_Q6K_DPL=0` off; `id % 256 == 0` |
+| `q6k_exp` | Q6_K prefill pre-expanded centred int8 `W_exp`, one byte per element, so B staging becomes a plain `cp.async` copy | `od * id` | q6_K prefill NB-BT staging | on; `MINFER_MMQ_Q6K_NB=0` or `MINFER_MMQ_Q6K_EXP=0` off; `id % 256 == 0` |
+| `q6k_dsc` | Q6_K prefill `d` and `sc` pair plane: two f32 per 32 weights | `(id / 32) * od * 8` | q6_K prefill NB-BT staging | on; rides the `q6k_exp` gate; `id % 256 == 0`, `od % 2 == 0` |
+| `q4k_dsc` | q4_K prefill `d` and `sc` pair plane: two f32 per 32 weights | `(id / 32) * od * 8` | q4_K prefill raw-NB BT | on; `MINFER_MMQ_Q4K_DSC=0` off; `od % 2 == 0` and the two gates of ADR-0035 |
+| `q5k_dsc` | Q5_K prefill `d` and `sc` pair plane: two f32 per 32 weights | `(id / 32) * od * 8` | Q5_K prefill raw-NB, DSC arm, MatMul weights only | **off** - opt-in `MINFER_MMQ_Q5K_DSC=1`; `id % 256 == 0`, `od % 2 == 0`; ADR-0085 |
+| `q80_p32` | Q8_0 decode split pair: 32-byte payload plus 2-byte scale per 34-byte block, in two buffers | `od * nb * 34` | q8_0 decode MMVQ | on for `id >= 2048`; `MINFER_NO_Q80_P32=1` off; `id % 32 == 0` |
+| `q80_kmajor` | The same 34-byte blocks permuted chunk-major, so B staging is chunk-contiguous | `od * nb * 34` | q8_0 prefill B staging, when `q80_pad48` is absent | effectively off: pad48 wins; registers only with `MINFER_MMQ_Q80_PAD48=0` |
+| `q80_pad48` | The 34-byte block zero-padded to 48 and chunk-major, so payload, block start and row stride all sit on 16 bytes | `od * nb * 48` | q8_0 panel prefill | on; `MINFER_MMQ_Q80_PAD48=0` off, which falls back to `q80_kmajor` when allowed and to raw otherwise |
+
+Read the last column rather than the class names. Two of the eight are off by default and for different reasons:
+`q5k_dsc` is opt-in because its gain did not clear the bar across consumers (ADR-0085), while `q80_kmajor` is off
+only because `q80_pad48` does the same job better - the two are alternatives, and pad48 being switched off is what
+lets kmajor register, with the raw bytes at the end of that chain. `q80_p32` is registered independently of that
+choice, `q6k_dsc` rides the `q6k_exp` gate rather than owning one, and every Q8_0 plane needs `id % 32 == 0` for
+the same 32-element inner dimension as the MMA above. What all eight share is the accounting: each is charged
+against one per-load cap rather than checked one at a time (Chapter 17), and each is a ledger entry freed with the
+weight it was derived from. The size arithmetic behind the third column is `f-plane` in [the formula
+index](../appendix/formulas.md).
+
 The thresholds are not universal - they are properties of the machine, the dtype and the kernel, which is why compiling and timing your own ladder is the only way to get yours, and why the one above is the engine's to state, not this instrument's.
 
 Two places take this kernel further without duplicating it here: `docs/cuda_optimization_steps/08-r1-int8-mmq-prefill-gemm.md` (why the in-block integer sum is exact, why M = 16 makes the two families geometric rather than a policy choice, the int8 throughput gear) and `docs/LLAMA-CPP-MMQ-ANALYSIS.md` section 6 (the loop, the per-32-k rescale and the min-offset term).
@@ -403,9 +430,10 @@ Record the shape, the tile size and the throughput for every kernel. A number wi
 
 ## Reading
 
-- code: `src/cuda/kernels/ops_elementwise.cu`, `gemm_wmma.cu`, `mmq_int8.cu`, `mmq_raw.cu`, `mmq_bt_q6k.cu`, `mmvq_q6k.cu`, `mmvq_multi.cu`, `src/cuda/kernels/common.cuh`, `src/cuda/methods/dispatch.rs`, `src/cuda/methods/policy.rs` at the book's [pinned baseline](../appendix/baseline.md)
+- code: `src/cuda/kernels/ops_elementwise.cu`, `gemm_wmma.cu`, `mmq_int8.cu`, `mmq_raw.cu`, `mmq_bt_q6k.cu`, `mmvq_q6k.cu`, `mmvq_multi.cu`, `src/cuda/kernels/common.cuh`, `src/cuda/methods/dispatch.rs`, `src/cuda/methods/policy.rs`, `src/cuda/methods/weights.rs::plane_budget_ok` at the book's [pinned baseline](../appendix/baseline.md)
 - docs: `docs/cuda_tutorial/03-kernels-elementwise.md`, `04-kernels-matmul.md` (the audit of these two chapters is in [the CUDA docs audit](../appendix/cuda-docs-audit.md))
 - docs: `docs/cuda_optimization_steps/08-r1-int8-mmq-prefill-gemm.md` for the int8 MMA mechanism and the M = 16 floor
+- docs: `docs/MEMORY-POLICY-DESIGN.md` section 1.1 for the eight optional weight planes (the catalog this chapter tabulates), `docs/CUDA-BACKEND-DESIGN.md` for the registration and the ledger
 - docs: `docs/LLAMA-CPP-MMQ-ANALYSIS.md` for the reference implementation's design (section 6 for the MMQ loop and rescale), `docs/CUDA-TECH-PRIMER.md` for terms
 - [pmpp] Kirk and Hwu, *Programming Massively Parallel Processors* (4th edition, 2022) - no arXiv ID (book), chapters on tiling and on tensor cores
 

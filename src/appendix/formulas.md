@@ -527,6 +527,21 @@ What it tells you: three states, not two. A failed device query is not a zero-bu
 
 Where: [Ch 17](../17-allocation-liveness-and-offload/index.md) · L4.
 
+### `f-plane` · the eight optional weight planes, and the one cap they share
+
+<div class="math-display">
+$$
+\begin{aligned}
+\text{cap} &= F_{\text{start}} - W_{\text{raw}} - \lfloor F_{\text{start}} / 4 \rfloor,\\
+\text{size}(\text{plane}) &= \begin{cases} \text{od} \cdot \text{dpl}_{\text{row}} & q6_K\ \text{decode} \\ \text{od} \cdot \text{id} & q6_K\ W_{\text{exp}} \\ (\text{id}/32) \cdot \text{od} \cdot 8 & W_{\text{dsc}} \\ \text{od} \cdot \text{nb} \cdot 34 & q8_0\ \text{split or kmajor} \\ \text{od} \cdot \text{nb} \cdot 48 & q8_0\ \text{pad48} \end{cases}
+\end{aligned}
+$$
+</div>
+
+What it tells you: every plane's bytes are linear in the tensor's rows, and each is a stated fraction of the weight it is derived from - a `dsc` pair adds 8 bytes per 32 weights (a quarter of a byte each), the Q8_0 padded block adds 14 bytes per 34, and the `q6k_exp` expansion is one byte per weight - so the optional set is not a fixed overhead but something that grows with the file, and it has to be budgeted rather than assumed small. The budget is sized once per load from the free bytes at load start, minus the raw weights queued behind them, minus a quarter of that free memory; every plane is then admitted only while `used + need` stays inside the cap, so an early plane cannot make a later raw weight miss its room. The reserve denominator is free rather than total because a unified-memory device under page-cache pressure can show far less free than its total.
+
+Where: [Ch 17](../17-allocation-liveness-and-offload/index.md) · L4 for the cap; the eight classes and their gates are tabulated in [Ch 24](../24-cuda-the-kernel-ladder/index.md) · L5.
+
 ## 9. Devices
 
 ### `f-launch` · the launch geometry
@@ -703,7 +718,7 @@ Every written chapter, and the one part page, with which equations it owns. A ch
 | [14 · From Imperative Loop to Declarative Graph](../14-the-declarative-graph/index.md) | none |
 | [15 · Ops, Nodes, and Fusion](../15-ops-nodes-and-fusion/index.md) | `f-fusion-bytes` |
 | [16 · Backend Assignment and the Registry](../16-backend-assignment-and-registry/index.md) | none |
-| [17 · Allocation: Liveness, Arena, and Offload](../17-allocation-liveness-and-offload/index.md) | `f-class-round`, `f-arena-waste`, `f-budget` |
+| [17 · Allocation: Liveness, Arena, and Offload](../17-allocation-liveness-and-offload/index.md) | `f-class-round`, `f-arena-waste`, `f-budget`, `f-plane` |
 | [18 · The KV Cache Subsystem](../18-the-kv-cache-subsystem/index.md) | `f-region` |
 | [19 · Architectures as Graph Construction](../19-architectures-as-graph-construction/index.md) | `f-head-dim` |
 | [20 · The Engine Loop](../20-the-engine-loop/index.md) | none |
