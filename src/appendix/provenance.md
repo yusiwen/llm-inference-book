@@ -17,7 +17,7 @@ What that gate can check is internal agreement. Whether the *measurement* is hon
 | `cuda-launch` | `scripts/cuda/launch_sheet.cu` | compiles six kernels with the machine's own `nvcc` and times each one with CUDA events over 20 launches, reporting the mean (total time divided by 20); the streaming copy is first because every later prediction divides by it | not machine-dependent | 20 | per-kernel milliseconds, the byte count it moved, and the implied GB/s; the prediction is computed from the first row, so the table is self-referential by construction |
 | `cuda-seam` | `scripts/seam/seam.cu` | asks the device for a terabyte, then runs one two-second kernel twice - once behind `cudaStreamSynchronize`, once behind a `cudaStreamQuery` poll with a host-owned deadline - and reads `ldd` off the resulting binary | not machine-dependent | - | the error name and string for the failed allocation, the host's blocked milliseconds, the poll's elapsed milliseconds and outcome, and the library list |
 | `dequant-check` | `scripts/dequant-check.py` | decodes each block format back to f32 and compares it against a second decoder (gguf-py) on the same bytes | not machine-dependent | - | max relative error per format; the bit-exact counts are exhaustive over the blocks sampled |
-| `dispatch` | `scripts/dispatch.py` | runs the engine's CLI three ways with an impossible or unavailable `--backend` value and records each refusal verbatim, runs the engine's own op-support contract tests, and reads the backend assignment out of the per-node trace of a real run; the registry ids, names and priorities are parsed from the pinned source, and the op-by-backend table from `docs/SUPPORT-MATRIX.md` | Darwin 27.2.0, arm64 | per machine | counts of nodes per backend and of contiguous same-backend runs, from one graph per phase; the refusals are exit codes and messages, compared as values, not summarised |
+| `dispatch` | `scripts/dispatch.py` | runs the engine's CLI three ways with an impossible or unavailable `--backend` value and records each refusal verbatim, runs the engine's own op-support contract tests, and reads the backend assignment out of the per-node trace of a real run; the registry ids, names and priorities are parsed from the pinned source, and the op-by-backend table from `docs/SUPPORT-MATRIX.md` | Linux 7.0.0-1027-nvidia, aarch64 | per machine | counts of nodes per backend and of contiguous same-backend runs, from one graph per phase; the refusals are exit codes and messages, compared as values, not summarised |
 | `dotbench` | `scripts/dotbench.c` | times three scalar kernels on 8,192 real rows of the book's file | Apple M4 Pro | 7 | median of the runs, with the full range beside it |
 | `dotcheck` | `scripts/dotcheck.py` | decomposes the quantized dot product's error into activation, integer and scale parts, and bounds each format's accumulator | not machine-dependent | - | max relative error against f64; the bounds are arithmetic, the worst partial is measured |
 | `dotsimd-freq` | `scripts/dotsimd.c --hold` | runs one kernel alone on a pinned core for eight seconds while `turbostat` samples `Bzy_MHz` every 200 ms, and keeps only the samples inside the window the binary stamps to stderr | Intel i7-11700B @ 3.20GHz, nuc11btmi7 (16 threads) | per machine | median of about seventy samples per kernel; the clock question Chapter 7 left open |
@@ -133,12 +133,12 @@ uv run --with gguf python scripts/dequant-check.py --real facts/gguf-qwen2.5-0.5
 
 `scripts/dispatch.py` - runs the engine's CLI three ways with an impossible or unavailable `--backend` value and records each refusal verbatim, runs the engine's own op-support contract tests, and reads the backend assignment out of the per-node trace of a real run; the registry ids, names and priorities are parsed from the pinned source, and the op-by-backend table from `docs/SUPPORT-MATRIX.md`.
 
-- **Machine**: Darwin 27.2.0, arm64
+- **Machine**: Linux 7.0.0-1027-nvidia, aarch64
 - **Runs**: per machine; counts of nodes per backend and of contiguous same-backend runs, from one graph per phase; the refusals are exit codes and messages, compared as values, not summarised
 - **Raw numbers**: `facts/dispatch.json`
 
 ```bash
-python3 scripts/dispatch.py ~/git/mine/minfer/target/release/minfer ~/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --minfer ~/git/mine/minfer --out facts/dispatch.json
+python3 scripts/dispatch.py ~/git/minfer/target/release/minfer ~/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --minfer ~/git/minfer --out facts/dispatch.json
 ```
 
 ### dotbench

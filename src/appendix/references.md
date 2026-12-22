@@ -72,7 +72,7 @@ minfer is not a citation, and this book reads a specific commit of it, the [pinn
 | Question | Where it is answered |
 |---|---|
 | Where do I start in that repository? | [Where the code lives](reading.md) - the directory-to-chapter table |
-| What were the decisions, and why? | [The Decision Map](adr-map.md) - 83 ADRs, with the chapters that use them |
+| What were the decisions, and why? | [The Decision Map](adr-map.md) - 85 ADRs, with the chapters that use them |
 | What has the project measured about itself? | [Measurements](measurements.md), and `docs/TEST-BASELINES.md` there |
 | What does it not do? | [Limits](limits.md), which points at the project's own inventories |
 

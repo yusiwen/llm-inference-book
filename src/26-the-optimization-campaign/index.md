@@ -1,7 +1,7 @@
 # Chapter 26 · CUDA V: The Optimization Campaign
 
 > - **Compute tier**: ⚠️ needs an NVIDIA GPU for the measurements; the method is readable anywhere
-> - **Status**: written - the campaign's own record set is counted by `scripts/campaign.py` (110 step records, no GPU required), and the two tables below are that audit rather than a summary of its wins
+> - **Status**: written - the campaign's own record set is counted by `scripts/campaign.py` (201 step records, no GPU required), and the two tables below are that audit rather than a summary of its wins
 > - **Build step S26**: A campaign of your own: a cost model, one lever per experiment, a gate that decides land-or-revert, and a written record you can defend a year later.
 > - **Rule of this book**: This chapter is the method and one audited campaign, not a catalogue of every kernel. The techniques themselves appear where they are needed, in Chapters 7, 24 and 25; the measurement discipline they depend on is Chapter 28.
 
@@ -12,17 +12,17 @@ A GPU optimization campaign is not a list of tricks, it is a process that surviv
 Most levers fail. That sentence is usually a consolation offered by someone whose lever failed; here it is a count, taken from the engine this book follows:
 
 <!-- facts: campaign.campaign-verdicts -->
-| Verdict in the record | Count | Share of 110 |
+| Verdict in the record | Count | Share of 201 |
 |---|---|---|
-| `LANDED` | 40 | 36.4% |
-| `REVERTED` | 15 | 13.6% |
-| `REVERTED / MEAS-ONLY` | 1 | 0.9% |
-| `MEAS-ONLY` | 3 | 2.7% |
-| `CLOSED` | 2 | 1.8% |
-| no verdict in the title | 49 | 44.5% |
-| **total** | **110** | |
+| `LANDED` | 51 | 25.4% |
+| `REVERTED` | 18 | 9.0% |
+| `REVERTED / MEAS-ONLY` | 1 | 0.5% |
+| `MEAS-ONLY` | 5 | 2.5% |
+| `CLOSED` | 2 | 1.0% |
+| no verdict in the title | 124 | 61.7% |
+| **total** | **201** | |
 
-**36.4 per cent landed.** That is the number a reader should take from a campaign record, and it is the one an article about optimisation never prints: 70 of 110 levers did not survive, 16 of them because they were measured and reverted on purpose, and a further 49 carry no verdict in their title at all - the record set is itself an artifact with a defect rate.
+**25.4 per cent landed.** That is the number a reader should take from a campaign record, and it is the one an article about optimisation never prints: 150 of 201 levers did not survive, 19 of them because they were measured and reverted on purpose, and a further 124 carry no verdict in their title at all - the record set is itself an artifact with a defect rate.
 <!-- /facts -->
 
 And the second table is the one that makes this chapter worth writing, because it audits the *method* the same way the method audits the kernels:
@@ -30,16 +30,16 @@ And the second table is the one that makes this chapter worth writing, because i
 <!-- facts: campaign.campaign-discipline -->
 | What the record set shows | Count | Share |
 |---|---|---|
-| states a decision bar **before** the measurement | **18** | 16.4% |
-| no pre-registered bar | 92 | 83.6% |
-| carries a verification section | 99 | 90.0% |
-| opens with a `Result` block (the claim, before the prose) | 98 | 89.1% |
-| median length | 236 lines | |
+| states a decision bar **before** the measurement | **41** | 20.4% |
+| no pre-registered bar | 160 | 79.6% |
+| carries a verification section | 137 | 68.2% |
+| opens with a `Result` block (the claim, before the prose) | 187 | 93.0% |
+| median length | 170 lines | |
 
-This is the chapter's uncomfortable table, and it is here because the campaign states its own house rule - *a bar named before measuring* - and a rule that is stated is not a rule that is followed. **16.4 per cent** of the records can show the bar. Verification is in far better shape (90 per cent), which is the expected asymmetry: checking that a kernel is still correct is mechanical, and deciding in advance how much faster it has to be is a judgement that is easy to make after the fact and impossible to distinguish from an excuse.
+This is the chapter's uncomfortable table, and it is here because the campaign states its own house rule - *a bar named before measuring* - and a rule that is stated is not a rule that is followed. **20.4 per cent** of the records can show the bar. Verification is in far better shape (68 per cent), which is the expected asymmetry: checking that a kernel is still correct is mechanical, and deciding in advance how much faster it has to be is a judgement that is easy to make after the fact and impossible to distinguish from an excuse.
 <!-- /facts -->
 
-**Sixteen per cent.** The campaign states its own house rule - *a bar named before measuring* - and only a sixth of its records can show one. Correctness, by contrast, is checked in nine records out of ten, because checking correctness is mechanical and deciding in advance how much faster a kernel has to be is a judgement that is trivially made afterwards and indistinguishable from an excuse.
+**A fifth.** The campaign states its own house rule - *a bar named before measuring* - and only a fifth of its records can show one (41 of 201). The ninety-one records the Q8_0 prefill campaign added are better at that than the first hundred and ten - 23 of them carry a bar against 18 - and much worse at verification: 42 per cent of the new ones carry a verification section against 90 per cent of the older set, which is what pulled the overall number down from 90 to 68. Deciding in advance how much faster a kernel has to be is still a judgement that is trivially made afterwards and indistinguishable from an excuse, and the newest records are the ones where it is made least often *after* the fact and most often not written at all.
 
 That asymmetry is the chapter. A campaign's record has two defect rates: the rate at which levers fail, and the rate at which the records of them fail to be evidence.
 
@@ -79,13 +79,13 @@ What the engine's records add is the accounting *between* kernels. A thousand la
 
 The rule is one change per experiment, and it is not about discipline for its own sake - it is about what you can conclude afterwards. Two changes that both help leave you unable to say which helped and by how much; two changes where one helps and one hurts leave you unable to say anything at all.
 
-The second rule is harder and it is the one the campaign only follows a sixth of the time: **state the bar before you measure**. Not "faster", a number, chosen while you still do not know the answer, because a threshold chosen after the measurement is not a gate - it is a rationalization with a number on it.
+The second rule is harder and it is the one the campaign only follows a fifth of the time: **state the bar before you measure**. Not "faster", a number, chosen while you still do not know the answer, because a threshold chosen after the measurement is not a gate - it is a rationalization with a number on it.
 
-The wider campaign contains a counter-example that is instructive even though it was recorded after this baseline's 110 records (so it is outside the counts above). One ticket (minfer#633) writes the rule into its own body - "a bar named before measuring ... a smaller bar is fine but must be stated" - and then names one: parity with f16, which would need the kernel at f16's own duration, a 2.1x cut. The two step records that later closed that ticket both open with the result and neither carries the bar. The levers landed; the *evidence that they cleared a previously stated threshold* did not survive.
+Two records inside the counts above show both sides of it. Record 111 (minfer#633/#843) is the failure mode: its own **Bar** field says "the bar lives in the tickets, not in this record", and the ticket that held one of the two levers' figures (#843) was opened *after* that lever was measured - so half the bar is post-hoc, written down only when a book hand-off asked for its provenance, and a reader a year later cannot tell whether the threshold was cleared or moved. The ticket itself already wrote the rule into its body ("a bar named before measuring ... a smaller bar is fine but must be stated"). Record 112 (minfer#847) is the fix, in the same author's same week: the bar is a comment on the ticket dated before the kernel was written (`gqa_attn_split_partial` median <= 17.0 us/layer, step <= 1.005x, a tolerance class), and the record measures 13.34 us/layer and 0.9705x against it. Nothing but one field of process differs between the two.
 
 That is worth sitting with, because it is the failure mode of method rather than of code: nothing was wrong, the numbers were real, the identity gate was byte-exact, and a reader a year later still cannot tell whether the bar was cleared or moved.
 
-<!-- no-code: the evidence in this lesson is the absence of a field in a prose record, and the book's code gate verifies source symbols rather than markdown. What can be counted is counted - `scripts/campaign.py` reports how many of the 110 records state a bar before their measurement, and that number is the lesson. -->
+<!-- no-code: the evidence in this lesson is the absence of a field in a prose record, and the book's code gate verifies source symbols rather than markdown. What can be counted is counted - `scripts/campaign.py` reports how many of the 201 records state a bar before their measurement, and that number is the lesson. -->
 
 ### Lesson 3 · The gate chain
 
@@ -119,7 +119,7 @@ The fourth is the one this book has spent the most chapters on, because it is th
 
 <!-- no-code: the four shapes are counted from the record set, not demonstrated with a kernel - the artifact's verdict table is what this lesson rests on. Each shape has a worked example earlier in the book: wall-inert in Chapter 7's dispatch, parity-breaking in Chapter 21's identity gate, occupancy-negative in Chapter 22's launch sheet, artifact in Chapter 24's tiling. -->
 
-**A campaign whose failures are not written down is a campaign that will re-run them.** The 16 reverted records in the count are the most valuable 14.5 per cent of the corpus, and they are the only part of it that gets cheaper to write and more expensive to omit.
+**A campaign whose failures are not written down is a campaign that will re-run them.** The 19 reverted records in the count are the most valuable 9.5 per cent of the corpus, and they are the only part of it that gets cheaper to write and more expensive to omit.
 
 ### Lesson 5 · What generalizes to a GPU you do not own
 
@@ -173,7 +173,7 @@ Fix the decision rule in the record before the first measurement. A rule chosen 
 
 ## Reading
 
-- code: `docs/cuda_optimization_steps/` in minfer - 110 step records, one per lever, with `STYLE.md` as the writing contract - at the book's [pinned baseline](../appendix/baseline.md)
+- code: `docs/cuda_optimization_steps/` in minfer - 201 step records, one per lever, with `STYLE.md` as the writing contract - at the book's [pinned baseline](../appendix/baseline.md)
 - docs: `docs/CUDA_OPTIMIZATION.md` (current state) and `docs/cuda_optimization_steps/77-verification-methodology.md` (the methodology record the others follow)
 - [roofline] Williams, Waterman & Patterson, *Roofline: An Insightful Visual Performance Model for Multicore Architectures* (2009), DOI 10.1145/1498765.1498785 - the arithmetic-intensity model Chapter 22 and this chapter both use
 - [amdahl] Amdahl, *Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities* (1967), DOI 10.1145/1465482.1465560 - why a wall-inert lever is the most common result in any campaign

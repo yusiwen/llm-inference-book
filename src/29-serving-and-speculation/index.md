@@ -29,7 +29,7 @@ Two refusals organise the chapter. The server **refuses to grow without bound**:
 
 A single-request engine keeps one KV cache. A server keeps several: each conversation must see only its own prefix, and each needs a place to put the rows the next token will attend to. The engine's slot is that place, and its comments state the two facts the rest of the server is built on:
 
-<!-- code: crates/minfer-cli/src/server/slot.rs::Slot@e844591 -->
+<!-- code: crates/minfer-cli/src/server/slot.rs::Slot@c1f34c6 -->
 ```rust
 /// One inference slot. Only ever touched by the serial worker thread, so no
 /// locking is needed; the queue provides concurrency between requests.
@@ -65,7 +65,7 @@ The worker is one thread draining a job channel and stepping the engine. Its fai
 
 The queue is bounded at one number, `MINFER_QUEUE_MAX` (default `QUEUE_MAX = 64`, the job channel's capacity), and admission is oldest-first into idle slots. The overflow is refused at the back of the line, not in the middle:
 
-<!-- code: crates/minfer-cli/src/server/batch.rs::serve_loop@e844591 -->
+<!-- code: crates/minfer-cli/src/server/batch.rs::serve_loop@c1f34c6 -->
 ```rust
             // #150: the queue bound. Keep the oldest `queue_max` jobs waiting and
             // answer the rest, newest first: a deeper backlog would only make every
@@ -103,7 +103,7 @@ When a request is slow, the question is almost always one of three, and `/metric
 
 The counters are written where the event they name actually happens. A terminal error is counted at the two places an error becomes a response - the non-streaming collection and the SSE error frame - not at the worker's individual send sites, because a ninth send site would be silently uncounted. Completion tokens are counted only when a response is **produced**, which is why cancellation has a definition:
 
-<!-- code: crates/minfer-cli/src/server/metrics.rs::record_tokens@e844591 -->
+<!-- code: crates/minfer-cli/src/server/metrics.rs::record_tokens@c1f34c6 -->
 ```rust
     /// Record one finished request's token counts, and add its completion tokens
     /// to the throughput window.
@@ -132,7 +132,7 @@ Cancellation is a dropped connection, and it is handled at two boundaries. On th
 
 Speculation changes one loop for another. Instead of one target forward per token, a round runs **d sequential forwards of a small draft model** to propose d tokens, then **one target forward at `nt = d + 1` with `n_out = d + 1`** to evaluate every proposed position at once - using the same `forward_graph_cached` primitive, with the target's KV in its own cache and the draft's in another. Then the accept loop walks the rows in order: sample the target's own token from row i; if it equals proposal i, commit it and continue; at the first mismatch (or the last row), commit the target's sample as the bonus token and end the round. Rejected KV slots cost nothing to roll back: both graphs write rows in place and causal attention only reads rows up to the one being written, so the next round simply overwrites them. The single hole - a full accept leaves the draft's row at `pos + d` unwritten - is repaired with one draft forward. The identity's guarantee lives in the sampler, not in the draft:
 
-<!-- code: src/spec.rs::accept_loop@e844591 -->
+<!-- code: src/spec.rs::accept_loop@c1f34c6 -->
 ```rust
     for i in 0..=d {
         let mut row = logits[i * nv..(i + 1) * nv].to_vec();
@@ -159,7 +159,7 @@ The elisions are the trace printing and the mismatch diagnostic. `push_capped` i
 
 The draft's rule matters to yield, not to correctness. A draft proposal is the argmax of the draft's logits **after the target's deterministic filter prefix**, not a raw argmax:
 
-<!-- code: src/spec.rs::draft_proposal@e844591 -->
+<!-- code: src/spec.rs::draft_proposal@c1f34c6 -->
 ```rust
 pub fn draft_proposal(logits: &mut [f32], cfg: &sampler::SamplerConfig, window: &[u32]) -> u32 {
     sampler::apply_deterministic_filters(logits, cfg, window);
@@ -186,7 +186,7 @@ $$
 
 and the d that maximises it is a property of the model pair and the prompt, not of the technique. The engine's adaptive controller does exactly this maximisation every round from online estimates:
 
-<!-- code: src/spec.rs::pick@e844591 -->
+<!-- code: src/spec.rs::pick@c1f34c6 -->
 ```rust
         let mut best_d = 1usize;
         let mut best_score = f64::NEG_INFINITY;

@@ -105,7 +105,7 @@ Eleven kinds for a dense family, and the per-layer column is exact: `matmul` at 
 layer plus one for the vocabulary. That is why a builder is short - the layer body is a sequence of calls into a
 vocabulary, not a sequence of kernels:
 
-<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@e844591 -->
+<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@c1f34c6 -->
 ```rust
             let residual = h;
 
@@ -118,22 +118,38 @@ vocabulary, not a sequence of kernels:
             //   concat matmul + one fused bias+rope+store kernel;
             // - mixed-quant class (e.g. Q6_K attn_v among Q4_K q/k): three
             //   separate matmuls (no bias) + one `Op::QkvBiasRopeStore`
-            //   epilogue (CUDA-only today; Metal keeps the unfused chain for
-            //   these layers). Both replace 3 matmul + 3 bias + 2 rope +
-            //   2 store dispatches.
-            // #144 item 1: a packed cache builds the fused epilogue too — CUDA's
-            // `attn_bias_rope_store_q8_0` gives one thread a whole (head,
+            //   epilogue (CUDA since D3-8, Metal since #844 — it dispatches the
+            //   same store-epilogue kernel once per section). Both replace
+            //   3 matmul + 3 bias + 2 rope + 2 store dispatches.
+// ...
+            let fuse_qkv = nt == 1
+                && layer_gpu
+                && params.cparams.fuse_qkv
+                && (!b.kv_is_packed() || qkv_epilogue_ok)
+                && l.bq.is_some()
+                && l.bk.is_some()
+                && l.bv.is_some();
+            let mixed_quant_epilogue_ok = fuse_qkv
+                && crate::graph::registry::supports_op(
+                    backend,
+                    &crate::graph::ops::Op::QkvBiasRopeStore { layer: il },
+                    crate::graph::DType::F32,
+                );
 ```
 <!-- /code -->
 
 That is the whole of the "common" layer: pre-norm, three projections, attention, an output projection, and then the
-same shape again for the feed-forward. Everything a family changes is a substitution inside it.
+same shape again for the feed-forward. Everything a family changes is a substitution inside it. Note the two
+questions the gate asks separately: whether the *fused QKV* path is available (a packed KV cache needs a backend
+that can store a packed cell from the fused epilogue - at the baseline that is the declared capability
+`qkv_epilogue_ok`, ADR-0084, and Metal answers yes since #844), and whether *this layer's mixed-quant* case is
+supported, which is a registry question about the op rather than a capability flag.
 
 ### Lesson 2 · Shapes from metadata: head counts, head dimension, hidden width, and the derived quantities
 
 The builder opens by turning the file's hyperparameters into local numbers, and every later shape is one of them:
 
-<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@e844591 -->
+<!-- code: src/models/qwen2/graph.rs::Qwen2Graph::build@c1f34c6 -->
 ```rust
     pub fn build(model: &Qwen2Model, params: &GraphParams) -> ComputeGraph {
         let hp = &model.hparams;
@@ -161,7 +177,7 @@ a cell from (Chapters 10 and 18).
 
 The trait forces that request to be answered rather than inherited:
 
-<!-- code: src/models/mod.rs::ModelDef::n_embd_head@e844591 -->
+<!-- code: src/models/mod.rs::ModelDef::n_embd_head@c1f34c6 -->
 ```rust
     fn n_layer(&self) -> usize;
     fn n_head_kv(&self) -> usize;
@@ -184,7 +200,7 @@ shapes, and not crash - it would produce plausible text with a corrupted attenti
 
 The Qwen3 builder states its own deltas in the module comment, and states the cost of one of them:
 
-<!-- code: src/models/qwen3/graph.rs::Qwen3Graph@e844591 -->
+<!-- code: src/models/qwen3/graph.rs::Qwen3Graph@c1f34c6 -->
 ```rust
 //! Qwen3 (dense) compute-graph construction + graph forward path.
 //!
@@ -212,7 +228,7 @@ new family's cost: not just lines, but a new fused op in the vocabulary, with it
 
 Where the two deltas live is four lines:
 
-<!-- code: src/models/qwen3/graph.rs::Qwen3Graph::build@e844591 -->
+<!-- code: src/models/qwen3/graph.rs::Qwen3Graph::build@c1f34c6 -->
 ```rust
             } else {
                 let q = b.matmul(normed, l.wq.as_ref().unwrap(), None);
@@ -260,7 +276,7 @@ counts are 1 and 1 - but tying is not a delta *between* them, it is a delta from
 The row stays because the question a new family raises is "does this one tie?", and the answer lives in the loader
 rather than in the graph:
 
-<!-- code: src/models/qwen2/loader.rs::qwen2::loader::load@e844591 -->
+<!-- code: src/models/qwen2/loader.rs::qwen2::loader::load@c1f34c6 -->
 ```rust
     // Output norm
     let output_norm = load_one(tn::OUTPUT_NORM);
@@ -276,7 +292,7 @@ rather than in the graph:
 
 The file says what it is in `general.architecture`, and the engine's dispatch is one `match`:
 
-<!-- code: src/models/mod.rs::load_model_configured@e844591 -->
+<!-- code: src/models/mod.rs::load_model_configured@c1f34c6 -->
 ```rust
     let ctx = &model.parts[0].ctx;
     let arch = ctx
@@ -351,7 +367,7 @@ for, which means the lookup cannot stay a chain of `or_else`.
 The engine has already paid for this lesson once. The two loaders used to carry their own copy of the CUDA
 per-tensor registration rule, and the copies drifted:
 
-<!-- code: src/models/weight_reg.rs::register_cuda_weight@e844591 -->
+<!-- code: src/models/weight_reg.rs::register_cuda_weight@c1f34c6 -->
 ```rust
 //! The one CUDA per-tensor weight-registration rule shared by the qwen2 and qwen3
 //! loaders (issue #167).

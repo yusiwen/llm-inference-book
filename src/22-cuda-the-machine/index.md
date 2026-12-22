@@ -70,7 +70,7 @@ A CUDA program is one program with two halves. The host half is ordinary code - 
 
 Everything that crosses the boundary is explicit, and the engine's FFI layer is that boundary written down:
 
-<!-- code: src/cuda/ffi_runtime.rs::cudaMemcpy@e844591 -->
+<!-- code: src/cuda/ffi_runtime.rs::cudaMemcpy@c1f34c6 -->
 ```rust
     pub(crate) fn cudaMalloc(ptr: *mut *mut std::ffi::c_void, size: usize) -> i32;
     pub(crate) fn cudaMemcpy(
@@ -94,7 +94,7 @@ So `blocks x threads_per_block` has to cover the work, and the warps per block d
 
 The engine writes the geometry where the kernel's contract is visible, in the launch-bounds annotation:
 
-<!-- code: src/cuda/kernels/ops_elementwise.cu::rms_norm_quant_pad40@e844591 -->
+<!-- code: src/cuda/kernels/ops_elementwise.cu::rms_norm_quant_pad40@c1f34c6 -->
 ```cpp
 __global__ void __launch_bounds__(128) rms_norm_quant_pad40(
     const float* __restrict__ x,
@@ -127,7 +127,7 @@ The absolute cycle counts move by generation; the ratios do not. A single thread
 
 Shared memory is the level you program, and six lines of the engine's reduction show all three levels at once:
 
-<!-- code: src/cuda/kernels/common.cuh::mmvq_block_reduce@e844591 -->
+<!-- code: src/cuda/kernels/common.cuh::mmvq_block_reduce@c1f34c6 -->
 ```cpp
 static __device__ __forceinline__ void mmvq_block_reduce(
     float acc, float* __restrict__ output, int od, int t
@@ -201,7 +201,7 @@ Every line of it looks correct, and every line is: the index is bounded, the row
 
 The first kernel should be the smallest thing that can be wrong, and then it should be checked against the arithmetic from Lesson 2. Element-wise add is that kernel:
 
-<!-- code: src/cuda/kernels/ops_elementwise.cu::add_f32@e844591 -->
+<!-- code: src/cuda/kernels/ops_elementwise.cu::add_f32@c1f34c6 -->
 ```cpp
 __global__ void add_f32(
     const float* __restrict__ x,

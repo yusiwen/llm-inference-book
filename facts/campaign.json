@@ -1,36 +1,36 @@
 {
  "artifact": "campaign",
- "source": "/Users/yusiwen/git/mine/minfer/docs/cuda_optimization_steps",
- "source_rev": "e844591",
- "steps": 110,
+ "source": "/home/yusiwen/git/minfer/docs/cuda_optimization_steps",
+ "source_rev": "c1f34c6",
+ "steps": 201,
  "verdicts": {
-  "LANDED": 40,
-  "REVERTED": 15,
-  "MEAS-ONLY": 3,
+  "LANDED": 51,
+  "REVERTED": 18,
+  "MEAS-ONLY": 5,
   "CLOSED": 2,
   "REVERTED / MEAS-ONLY": 1
  },
- "unmarked": 49,
+ "unmarked": 124,
  "unmarked_examples": [
   "100-qs-plane-drift",
   "101-steady-state-method",
   "102-draft-scale-sweep",
   "103-q40-q80-mmvq"
  ],
- "landed": 40,
- "not_landed": 70,
- "reverted": 16,
- "landed_pct": 36.4,
- "reverted_pct": 14.5,
- "with_preregistered_bar": 18,
- "without_preregistered_bar": 92,
- "bar_pct": 16.4,
- "with_verification_section": 99,
- "with_result_block": 98,
- "median_lines": 236,
+ "landed": 51,
+ "not_landed": 150,
+ "reverted": 19,
+ "landed_pct": 25.4,
+ "reverted_pct": 9.5,
+ "with_preregistered_bar": 41,
+ "without_preregistered_bar": 160,
+ "bar_pct": 20.4,
+ "with_verification_section": 137,
+ "with_result_block": 187,
+ "median_lines": 170,
  "date_range": [
   "2026-07-15",
-  "2026-10-20"
+  "2026-12-21"
  ],
  "rows": [
   {
@@ -143,7 +143,7 @@
    "bar": false,
    "verification": true,
    "result_block": false,
-   "lines": 83
+   "lines": 91
   },
   {
    "doc": "104-q80-p32-split-plane",
@@ -210,12 +210,164 @@
    "lines": 263
   },
   {
+   "doc": "111-c4-packed-decode-epilogue-and-two-cell",
+   "verdict": "LANDED",
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 146
+  },
+  {
+   "doc": "112-c4-packed-decode-four-cells-per-warp",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 194
+  },
+  {
+   "doc": "113-c4-packed-decode-metal-fused-epilogue",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 229
+  },
+  {
+   "doc": "114-c4-packed-q8-kv-hd128-column",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 241
+  },
+  {
+   "doc": "115-c4-packed-q8-kv-hd64-prefill",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 228
+  },
+  {
+   "doc": "116-c4-packed-q8-kv-once-per-layer",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 159
+  },
+  {
+   "doc": "117-c4-packed-q8-kv-window-plane",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 112
+  },
+  {
+   "doc": "118-c4-fa-prefill-double-buffer",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 97
+  },
+  {
+   "doc": "119-c4-fa-tile-128",
+   "verdict": "LANDED",
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 117
+  },
+  {
    "doc": "12-r5-r6-rerank-rewrite-spec",
    "verdict": null,
    "bar": false,
    "verification": true,
    "result_block": true,
    "lines": 285
+  },
+  {
+   "doc": "120-c4-fa-profile-counters",
+   "verdict": "LANDED",
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 109
+  },
+  {
+   "doc": "121-c4-fa-shape-study",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 76
+  },
+  {
+   "doc": "122-c4-vs-llama-same-cell",
+   "verdict": "MEAS-ONLY",
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 80
+  },
+  {
+   "doc": "123-q80-gemm-decomposition",
+   "verdict": "MEAS-ONLY",
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 100
+  },
+  {
+   "doc": "124-q80-gemm-staging-depth",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 81
+  },
+  {
+   "doc": "125-q80-gemm-p32-plane",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 77
+  },
+  {
+   "doc": "126-q80-gemm-chunk-major",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 97
+  },
+  {
+   "doc": "127-q80-gemm-a-chunk-major",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 64
+  },
+  {
+   "doc": "128-q80-gemm-fuse-policy",
+   "verdict": "LANDED",
+   "bar": false,
+   "verification": false,
+   "result_block": false,
+   "lines": 1
+  },
+  {
+   "doc": "129-mmq-kd4-occupancy",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 49
   },
   {
    "doc": "13-r7-r8-raw-byte-kernel",
@@ -226,12 +378,172 @@
    "lines": 374
   },
   {
+   "doc": "130-mmq-kd-runtime-selection",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 52
+  },
+  {
+   "doc": "131-mmq-kd2-four-blocks",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 65
+  },
+  {
+   "doc": "132-mmq-async-a-negative",
+   "verdict": "REVERTED",
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 52
+  },
+  {
+   "doc": "133-mmq-int2-a-negative",
+   "verdict": "REVERTED",
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 63
+  },
+  {
+   "doc": "134-prefill-geMM-attribution",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 85
+  },
+  {
+   "doc": "135-mmq-bi128-negative",
+   "verdict": "REVERTED",
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 66
+  },
+  {
+   "doc": "136-prefill-gemm-counter-baseline",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 81
+  },
+  {
+   "doc": "137-llama-vs-minfer-sectors",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 64
+  },
+  {
+   "doc": "138-cluster-candidate-feasibility",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 59
+  },
+  {
+   "doc": "139-panel-a-staging-neutral",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 62
+  },
+  {
    "doc": "14-r9-llama-mmq-reference",
    "verdict": "MEAS-ONLY",
    "bar": false,
    "verification": true,
    "result_block": true,
    "lines": 369
+  },
+  {
+   "doc": "140-panel-pad48-neutral",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 60
+  },
+  {
+   "doc": "141-loop-step0-anchor",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 58
+  },
+  {
+   "doc": "142-loop-async-a-partial",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 70
+  },
+  {
+   "doc": "143-loop-b-async-verdict",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 69
+  },
+  {
+   "doc": "144-gemm-instruction-mix",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 82
+  },
+  {
+   "doc": "145-occupancy-five-blocks",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 69
+  },
+  {
+   "doc": "146-tma-feasibility",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 65
+  },
+  {
+   "doc": "147-q80-raw-arm-geometry",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 72
+  },
+  {
+   "doc": "148-pad48-plane-p0",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 74
+  },
+  {
+   "doc": "149-pad48-plane-p1",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 56
   },
   {
    "doc": "15-r10-r11-inner-loop-port",
@@ -242,12 +554,172 @@
    "lines": 181
   },
   {
+   "doc": "150-q80-panel-kernel-win",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 59
+  },
+  {
+   "doc": "151-q80-rescale-dmv-free",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 57
+  },
+  {
+   "doc": "152-q80-panel-default",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 66
+  },
+  {
+   "doc": "153-q80-tile64-negative",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 58
+  },
+  {
+   "doc": "154-q80-cpasync-b-negative",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 44
+  },
+  {
+   "doc": "155-q80-tile-select-negative",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 47
+  },
+  {
+   "doc": "156-panel-kernel-counters",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 60
+  },
+  {
+   "doc": "157-q80-raw-arm-read",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 51
+  },
+  {
+   "doc": "158-llama-inner-loop-counters",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 82
+  },
+  {
+   "doc": "159-llama-memory-profile",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 55
+  },
+  {
    "doc": "16-r12-warp-tile-ldmatrix",
    "verdict": "LANDED",
    "bar": false,
    "verification": true,
    "result_block": true,
    "lines": 236
+  },
+  {
+   "doc": "160-q80-rewrite-p0-baseline",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 61
+  },
+  {
+   "doc": "161-q8_1-scoping",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 84
+  },
+  {
+   "doc": "162-q80-a-pad36",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 58
+  },
+  {
+   "doc": "163-q80-single-a-quantize",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 59
+  },
+  {
+   "doc": "164-q80-panel-raw34-negative",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 50
+  },
+  {
+   "doc": "165-q80-split-plane",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 50
+  },
+  {
+   "doc": "166-q80-instruction-attribution",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 67
+  },
+  {
+   "doc": "167-q80-a-scale-f32",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 43
+  },
+  {
+   "doc": "168-q80-kd-hoist-negative",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 43
+  },
+  {
+   "doc": "169-q80-b4slots",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 56
   },
   {
    "doc": "17-staging-shape-family",
@@ -258,12 +730,172 @@
    "lines": 159
   },
   {
+   "doc": "170-q80-b4slots-cross-cell",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 38
+  },
+  {
+   "doc": "171-q4k-wide-4slots",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 59
+  },
+  {
+   "doc": "172-q80-last-3pct-analysis",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 87
+  },
+  {
+   "doc": "173-q80-a48-uint4-negative",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 51
+  },
+  {
+   "doc": "174-q80-a-swz-prepass",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 57
+  },
+  {
+   "doc": "175-q80-a-swz-scope",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 47
+  },
+  {
+   "doc": "176-q80-a-swz-portability",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 35
+  },
+  {
+   "doc": "177-q80-remaining-room",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 72
+  },
+  {
+   "doc": "178-q80-prepass-cost",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 44
+  },
+  {
+   "doc": "179-q80-a-fuse-producers",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 251
+  },
+  {
    "doc": "18-r13-counter-forensics",
    "verdict": null,
    "bar": false,
    "verification": true,
    "result_block": true,
    "lines": 256
+  },
+  {
+   "doc": "180-q80-attn-output-fusion",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 288
+  },
+  {
+   "doc": "181-q80-skip-f32",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 341
+  },
+  {
+   "doc": "182-kquant-skip-window",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 163
+  },
+  {
+   "doc": "183-nonraw-prefill-baseline",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 160
+  },
+  {
+   "doc": "184-q5k-raw-decode",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 272
+  },
+  {
+   "doc": "185-legacy-raw-decode",
+   "verdict": null,
+   "bar": false,
+   "verification": false,
+   "result_block": true,
+   "lines": 159
+  },
+  {
+   "doc": "186-cross-gpu-matrix",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 408
+  },
+  {
+   "doc": "187-memory-accounting-and-7b-default",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 269
+  },
+  {
+   "doc": "188-stream-ordered-h2d-fill",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 202
+  },
+  {
+   "doc": "189-avx2-q8-quant-parity",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 144
   },
   {
    "doc": "19-r14-b-fragments-ldmatrix",
@@ -274,12 +906,108 @@
    "lines": 328
   },
   {
+   "doc": "190-fused-rope-contraction-parity",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 129
+  },
+  {
+   "doc": "191-legacy-raw-centered-nibbles",
+   "verdict": null,
+   "bar": false,
+   "verification": true,
+   "result_block": true,
+   "lines": 232
+  },
+  {
+   "doc": "192-post-1022-gemm-regression",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 132
+  },
+  {
+   "doc": "193-gb10-7b-q80-ratio",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 80
+  },
+  {
+   "doc": "194-05b-tail-raw-nb",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 170
+  },
+  {
+   "doc": "195-05b-tail-p3-fusion-staging",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 179
+  },
+  {
+   "doc": "196-7b-q40-centering-full-staging",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 211
+  },
+  {
+   "doc": "197-a2000-06b-q5k-mode2",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 185
+  },
+  {
+   "doc": "198-pad40-attn-output-fusion",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": true,
+   "lines": 201
+  },
+  {
+   "doc": "199-pad40-attn-output-tail-fusion",
+   "verdict": "LANDED",
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 365
+  },
+  {
    "doc": "20-r15-f32-acc-mma-rank1",
    "verdict": "LANDED",
    "bar": false,
    "verification": true,
    "result_block": true,
    "lines": 212
+  },
+  {
+   "doc": "200-mixed-attn-norm-producer-fusion",
+   "verdict": null,
+   "bar": true,
+   "verification": true,
+   "result_block": true,
+   "lines": 379
+  },
+  {
+   "doc": "201-dual-plane-mixed-attn-norm-producer",
+   "verdict": null,
+   "bar": true,
+   "verification": false,
+   "result_block": false,
+   "lines": 314
   },
   {
    "doc": "21-r16-narrow-kernel-rank1-fold",
@@ -455,7 +1183,7 @@
    "bar": false,
    "verification": true,
    "result_block": true,
-   "lines": 234
+   "lines": 232
   },
   {
    "doc": "43-r40-third-resident-block",
@@ -559,7 +1287,7 @@
    "bar": false,
    "verification": true,
    "result_block": true,
-   "lines": 222
+   "lines": 224
   },
   {
    "doc": "56-r53-q6k-wexp-cpasync-bundle",
@@ -914,5 +1642,5 @@
    "lines": 95
   }
  ],
- "note": "The bar count is deliberately strict. 'bar' also appears in these records as a tolerance ('bar +/-1%') or as a roofline reference; counting those would turn 18 into something larger and would answer a different question. What is counted is a decision threshold stated before the measurement, and the campaign's own house rule asks for exactly that."
+ "note": "The bar count is deliberately strict. 'bar' also appears in these records as a tolerance ('bar +/-1%') or as a roofline reference; counting those would turn 41 into something larger and would answer a different question. What is counted is a decision threshold stated before the measurement, and the campaign's own house rule asks for exactly that."
 }

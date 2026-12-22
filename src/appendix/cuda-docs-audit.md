@@ -3,7 +3,7 @@
 > - **Status**: written - the mechanical findings are re-derivable from the commands below at the [pinned baseline](baseline.md); the chapter-by-chapter mapping is complete.
 > - **Rule of this book**: the CUDA tutorial in the reference project is a contributor onboarding series. This book re-derives its content from the current tree instead of copying it, because a tutorial's line references and counts drift while its prose keeps reading as true.
 
-This book's CUDA part (Chapters 22-26) covers the same ladder as the project's tutorial (`docs/cuda_tutorial/`: seven chapters plus an index and a writing contract, 9 files, 5250 lines) and differs in three ways: it teaches the Rust boundary as its own chapter, it treats the optimization campaign as a method rather than a technique catalogue, and it cites **symbols plus a commit** instead of line numbers. Before writing any of it, the tutorial was checked against the tree. What follows is what that check found.
+This book's CUDA part (Chapters 22-26) covers the same ladder as the project's tutorial (`docs/cuda_tutorial/`: seven chapters plus an index and a writing contract, 9 files, 5264 lines) and differs in three ways: it teaches the Rust boundary as its own chapter, it treats the optimization campaign as a method rather than a technique catalogue, and it cites **symbols plus a commit** instead of line numbers. Before writing any of it, the tutorial was checked against the tree. What follows is what that check found.
 
 ## Method
 
@@ -25,7 +25,7 @@ ls docs/cuda_optimization_steps/[0-9]*.md | wc -l
 
 ## Finding 1 - three source references point at files that do not exist
 
-142 distinct source anchors were found in the seven chapters. 139 resolve. The three that do not are all the same class of drift, and all in the chapters a new contributor reads first:
+143 source-anchor references (chapter x `path[:line]` pair) were found in the seven chapters. 140 resolve. The three that do not are all the same class of drift, and all in the chapters a new contributor reads first:
 
 | Chapter | Reference | What the tree has |
 |---|---|---|
@@ -37,21 +37,21 @@ This is the failure mode a book has to design against rather than fix once: the 
 
 ## Finding 2 - a stale count, stated three times
 
-The tutorial describes the optimization campaign as holding `70+` step records in three places: its index, its writing contract (`STYLE.md`), and the reading-order table in `07-where-next.md`. The tree holds **110**:
+The tutorial describes the optimization campaign as holding `70+` step records in three places: its index, its writing contract (`STYLE.md`), and the reading-order table in `07-where-next.md`. The tree holds **201**:
 
 ```bash
-ls docs/cuda_optimization_steps/[0-9]*.md | wc -l   # 110
+ls docs/cuda_optimization_steps/[0-9]*.md | wc -l   # 201
 rg -n '70\+' docs/cuda_tutorial/                     # three files
 ```
 
-The number is not wrong in the sense of a broken fact - 110 is more than 70 - but a reader who plans by it underestimates the record by a third. Three copies of one count, none of them derived, is how a document tells a reader it has not been re-read. This book states the count with its command on the [Measurements](measurements.md) page.
+The number is not wrong in the sense of a broken fact - 201 is more than 70 - but a reader who plans by it underestimates the record nearly threefold. Three copies of one count, none of them derived, is how a document tells a reader it has not been re-read. This book states the count with its command on the [Measurements](measurements.md) page.
 
 ## Finding 3 - what the tutorial gets right, and this book keeps
 
 Checked, not assumed:
 
 - Every kernel symbol sampled (`fa_prefill_kv`, `attn_bias_rope_store_f32`, `gemm_f16_nt_kernel_t`, `embed_rows_q4_0`, `dequant_q4_0_f16`, `add_f32`) exists in the tree, each in the file the tutorial names.
-- The `__global__` census still works: 108 kernels across 17 `.cu` files (`grep -h '__global__' src/cuda/kernels/*.cu | wc -l`).
+- The `__global__` census still works: 115 kernels across 17 `.cu` files (`grep -h '__global__' src/cuda/kernels/*.cu | wc -l`).
 - Its stated machine (an NVIDIA GB10 with CUDA 13.0) matches the machine the project's campaign records were taken on, and the toy programs' outputs are presented as observed runs rather than quoted from documentation.
 
 The tutorial's toys (`toy1_vec_add.cu` and friends) are embedded in the chapters and are **not** expected in the tree; a scan for them reports them missing, which is not a defect. Recording that here is the point: a finding list that includes its own false positives is usable.

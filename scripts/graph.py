@@ -45,8 +45,8 @@ LONG = ("The capital of France is Paris, and the capital of Germany is Berlin, "
 
 def run(binary, model, prompt, steps, trace_path, work, timeout=900):
     """One CLI run with the trace and the rebuild log on."""
-    env = {**os.environ, "MINFER_DISABLE_MPS": "1", "MINFER_TRACE": str(trace_path),
-           "MINFER_REBUILD_TRACE": "1", "MINFER_GRAPH_DUMP": str(work)}
+    env = {**os.environ, "MINFER_DISABLE_MPS": "1", "MINFER_DISABLE_CUDA": "1",
+           "MINFER_TRACE": str(trace_path), "MINFER_REBUILD_TRACE": "1", "MINFER_GRAPH_DUMP": str(work)}
     pathlib.Path(work).mkdir(parents=True, exist_ok=True)
     proc = subprocess.run([str(binary), "--backend", "cpu", "-n", str(steps), "--greedy",
                            "--repeat-penalty", "1.0", str(model), prompt],

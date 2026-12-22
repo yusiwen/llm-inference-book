@@ -50,7 +50,7 @@ $d$ is the head dimension - 64 here - and the scale is not decoration: a dot of 
 
 The function that computes it is one signature, and the signature is the shape contract:
 
-<!-- code: src/graph/cpu_backend.rs::cpu_gqa_attn_runs@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::cpu_gqa_attn_runs@c1f34c6 -->
 ```rust
 /// GQA attention over each query's **list of `(cell, len)` runs** (C8b S2), with
 /// `off[t]..off[t + 1]` naming query `t`'s runs — the union of the runs is the
@@ -78,7 +78,7 @@ Seven parameters are geometry and the rest is data. Read them against this model
 
 Then the body, reduced to the three steps of the formula - and note that all three are Chapter 9's operators:
 
-<!-- code: src/graph/cpu_backend.rs::attn_heads@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::attn_heads@c1f34c6 -->
 ```rust
                 let ks = kv * c.nkt + hk * c.hd_kv;
                 let s = crate::vec_ops::vec_dot_f32(
@@ -146,7 +146,7 @@ A decoder may not look forward. At prefill the whole prompt arrives at once, so 
 
 The mask itself is three lines in the engine, and they are test-only on purpose:
 
-<!-- code: src/graph/cpu_backend.rs::causal_span@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::causal_span@c1f34c6 -->
 ```rust
 /// The causal span for a single sequence, in the `attn_span` layout E1 defines:
 /// token `t` may see the cells `[0, pos[t] + 1)`. Test/reference helper — the
@@ -180,7 +180,7 @@ The reason is in the last line: the query's own position carries **0.24 per cent
 
 The production kernel writes this down where it counts. This is a comment in `attn_heads`, immediately above the softmax:
 
-<!-- code: src/graph/cpu_backend.rs::attn_heads@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::attn_heads@c1f34c6 -->
 ```rust
 // Softmax and accumulate over the token's OWN window `[lo, hi)`, the
 // one the span input names, rather than over a batch-wide range.
@@ -223,7 +223,7 @@ Both compile, both run, both produce finite numbers, and the second is a differe
 
 The engine's own lines, and they do two jobs at once:
 
-<!-- code: src/graph/cpu_backend.rs::attn_heads@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::attn_heads@c1f34c6 -->
 ```rust
 unsafe fn attn_heads(ctx: *const (), h0: usize, h1: usize) {
     let c = &*(ctx as *const AttnCtx);
@@ -256,7 +256,7 @@ The first three rows are `row_elems x 4 x 2` - f32 words per cell, bytes per wor
 
 The engine computes this table at load time in two functions, and every value in it is checked against the engine's own measurement of the same quantity:
 
-<!-- code: src/graph/kvformat.rs::KvFormat::row_elems@e844591 -->
+<!-- code: src/graph/kvformat.rs::KvFormat::row_elems@c1f34c6 -->
 ```rust
 /// f32 words one cell occupies in the allocator's pool.
 ///
@@ -275,7 +275,7 @@ pub fn row_elems(self, nkt: usize) -> usize {
 ```
 <!-- /code -->
 
-<!-- code: src/graph/kvcache.rs::KvCache::region_bytes@e844591 -->
+<!-- code: src/graph/kvcache.rs::KvCache::region_bytes@c1f34c6 -->
 ```rust
 /// Bytes the persistent KV regions occupy (`elems * 4` per region), summed over
 /// layers — the footprint C4 measures a packed region against.
@@ -304,7 +304,7 @@ Prefill and decode compute the same function with different shapes, and the shap
 
 Both arrive at the same kernel through one function, and it is where "a position, not a structure" meets a graph:
 
-<!-- code: src/graph/cpu_backend.rs::decode_window@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::decode_window@c1f34c6 -->
 ```rust
 /// Decode a query-window input into `(cell, len)` runs plus per-query offsets.
 ///
@@ -340,7 +340,7 @@ The input's **length** decides which layout it is - `2 * nt` values is one `(lo,
 
 The dispatch, meanwhile, is four lines - the one place this chapter meets Chapter 8:
 
-<!-- code: src/graph/cpu_backend.rs::cpu_gqa_attn_runs@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::cpu_gqa_attn_runs@c1f34c6 -->
 ```rust
     unsafe { attn_heads(&ctx as *const _ as *const (), 0, nh) };
     return Ok(());
@@ -376,7 +376,7 @@ The cache turns a computation into a data structure, and the data structure has 
 
 The signature is the argument, made concrete:
 
-<!-- code: src/graph/cpu_backend.rs::cpu_rope@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::cpu_rope@c1f34c6 -->
 ```rust
 /// RoPE per-head (same math as forward.rs's apply_rope).
 ///
@@ -403,7 +403,7 @@ pub(crate) fn cpu_rope(
 
 Positions become cells in one function, and its doc comment is the chapter's claim in the author's own words:
 
-<!-- code: src/graph/kvcache.rs::KvCache::cells_for@e844591 -->
+<!-- code: src/graph/kvcache.rs::KvCache::cells_for@c1f34c6 -->
 ```rust
 /// True while `cell == pos` for every live row, i.e. while a backend may
 /// keep indexing the arena with the raw positions input.
@@ -438,7 +438,7 @@ Today the body is the identity plus a bounds check - `cells.push(p as u32)` - an
 
 **The format is a gate, and it reaches all the way into the kernel.** A packed Q8_0 cache computes the same attention with a different read:
 
-<!-- code: src/graph/cpu_backend.rs::attn_heads_q8@e844591 -->
+<!-- code: src/graph/cpu_backend.rs::attn_heads_q8@c1f34c6 -->
 ```rust
 let kbytes = kvformat::region_bytes(ka);
 let block_bytes = (c.hd_kv / kvformat::Q8_0_BLOCK) * kvformat::Q8_0_BLOCK_BYTES;
@@ -477,7 +477,7 @@ The two levers were also the two things the old attribution had ruled out, which
 
 **All of this is reported, not reproduced.** This book cannot measure the packed path itself - `scripts/attn.c` reads f32 cells only, and adding a Q8_0 path here would duplicate the engine's own measurements - so every number above is quoted from the engine's record, which carries its own gate: a named tolerance class, not a byte claim. The earlier two-cell step did record byte-identical logits ([step record 111](https://github.com/yusiwen/minfer/blob/master/docs/cuda_optimization_steps/111-c4-packed-decode-epilogue-and-two-cell.md)); the four-cell merge that produced the 0.9705x row does not, and the record says so - on the measured prompt every one of the 151,936 floats moves against the two-cell arm, at most 0.4759 whole-vector, with the argmax agreeing at every step, and against the f32 arm the tolerance gate reads 2.4795 max absolute logit difference of a 37.821 spread, 0.5201 at the reference argmax and 9 of 9 greedy tokens ([step record 112](https://github.com/yusiwen/minfer/blob/master/docs/cuda_optimization_steps/112-c4-packed-decode-four-cells-per-warp.md), at `2ee95fb`). Byte-identity was a property of that earlier merge, not of the technique; the standing claim is the tolerance class. That is what makes it usable as evidence rather than a claim.
 
-Here are all four cells on the engine's current master (`605d1a0`, the two steps above merged), one session, the same command, three alternating rounds and the median of each round - Qwen2.5-0.5B-Instruct q4_0 for head dimension 64 and Qwen3-0.6B Q8_0 for 128, `MINFER_CACHE_TYPE={f16,q8_0} minfer bench -p 2048 -n 128 -r 3 --n-ctx 4096`:
+Here are all four cells at `605d1a0` (the two steps above merged, eleven days after the previous baseline), one session, the same command, three alternating rounds and the median of each round - Qwen2.5-0.5B-Instruct q4_0 for head dimension 64 and Qwen3-0.6B Q8_0 for 128, `MINFER_CACHE_TYPE={f16,q8_0} minfer bench -p 2048 -n 128 -r 3 --n-ctx 4096`:
 
 | cell | f16 tok/s | q8_0 tok/s | f16 / q8_0 |
 |---|---|---|---|

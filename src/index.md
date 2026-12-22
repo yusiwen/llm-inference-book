@@ -74,7 +74,7 @@ Three decisions explain most of the distance between this book and the project's
 ## Where the code lives
 
 - **The reference engine**: `github.com/yusiwen/minfer`, at the pinned baseline in [`minfer.lock`](https://github.com/yusiwen/llm-inference-book/blob/main/minfer.lock). Its documentation site is `yusiwen.cn/minfer`.
-- **The decision record**: 83 ADRs in `docs/adr/`, indexed by [the decision map](appendix/adr-map.md).
-- **The optimization record**: 110 step records in `docs/cuda_optimization_steps/`, referenced from Chapter 26 and quoted in [Measurements](appendix/measurements.md).
+- **The decision record**: 85 ADRs in `docs/adr/`, indexed by [the decision map](appendix/adr-map.md).
+- **The optimization record**: 201 step records in `docs/cuda_optimization_steps/`, referenced from Chapter 26 and quoted in [Measurements](appendix/measurements.md).
 
 Every measurement in this book will name its machine. Numbers taken from the project's records are labelled *reported*, never silently upgraded to something this book measured.

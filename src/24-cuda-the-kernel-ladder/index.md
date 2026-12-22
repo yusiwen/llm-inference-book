@@ -55,7 +55,7 @@ Two of those columns are the chapter. **GFLOP/s** says how hard the kernel is wo
 
 These two rungs exist because they cannot hide anything. An elementwise kernel reads N values, computes one thing, writes N values: there is no reuse, no tiling, nothing to overlap with, so its time is its byte count over the bandwidth and nothing else. That makes it the honest baseline for everything after it.
 
-<!-- code: src/cuda/kernels/ops_elementwise.cu::silu_f32@e844591 -->
+<!-- code: src/cuda/kernels/ops_elementwise.cu::silu_f32@c1f34c6 -->
 ```cpp
 __global__ void silu_f32(float* y, int n) {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
@@ -84,7 +84,7 @@ a quantized model's weights are bytes, and the temptation is to make them floats
 
 The unpacking is where the art is. A q4_0 block holds 32 values in 16 bytes plus one f16 scale, so two values share a byte and the low nibble of one is the high nibble of the other. Doing that per value would be eight shifts and masks per four values; doing it four bytes at a time is one mask. This is the decode kernel's inner loop (`mmvq`, the matrix-vector family that returns in Lesson 5):
 
-<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_multi@e844591 -->
+<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_multi@c1f34c6 -->
 ```cpp
                 const uint32_t* xw = reinterpret_cast<const uint32_t*>(x8 + 4);
                 int dot = 0, sx = 0;
@@ -141,18 +141,27 @@ What a production GEMM does differently is give each thread a *sub-tile* of outp
 
 The engine's own tiling is bigger, and the comment says why:
 
-<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@e844591 -->
+<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@c1f34c6 -->
 ```cpp
     extern __shared__ int mmq_sh[];
     int* qa = mmq_sh;                                   // [2][KD][BI*WS]
-    int* qb = qa + 2 * MMQ_KD * (MMQ_BI * MMQ_WS);      // [2][KD][BJ*WS]
-    int* ssa = qb + 2 * MMQ_KD * (MMQ_BJ * MMQ_WS);     // [2][KD][BI]
-    float* sda = reinterpret_cast<float*>(ssa + 2 * MMQ_KD * MMQ_BI);
-    float* sds = sda + 2 * MMQ_KD * MMQ_BI;             // [2][KD][BJ]
+    int* qb = qa + 2 * KD * (MMQ_BI * MMQ_WS);      // [2][KD][BJ*WS]
+    int* ssa = qb + 2 * KD * (MMQ_BJ * MMQ_WS);     // [2][KD][BI]
+    float* sda = reinterpret_cast<float*>(ssa + 2 * KD * MMQ_BI);
+    float* sds = sda + 2 * KD * MMQ_BI;             // [2][KD][BJ]
+    float* sds1 = sds + 2 * KD * MMQ_BI;            // q6_K: second 16-sub
+    float* sdm = sds1 + 2 * KD * MMQ_BI;
 ```
 <!-- /code -->
 
-One `extern __shared__` arena, hand-partitioned into six views with a double buffer on the weights (`[2][KD]`), and the comment above it records the measurement that justified the layout: 32-k chunks per sync exposed the full global-load latency every chunk; eight chunks per buffer amortise it eight times. That is the same argument as this lesson's, at a scale where the dividend is real.
+One `extern __shared__` arena, hand-partitioned into seven views over a double buffer of `KD` 32-k chunks - the
+weight staging, the activation and its sums, and three scale views that carry the K-quant families' second
+16-sub-block and dmin terms. `KD` is a template parameter rather than a constant: at the baseline the launcher
+picks the staging depth per device (`mmq_config::pick_kd`, 4 or 8 chunks, with `MINFER_MMQ_KD` to force one) and
+instantiates both, so one source covers 128-k and 256-k staging. The comment above records the measurement that
+justified the layout: 32-k chunks per sync exposed the full global-load latency every chunk; eight chunks per
+buffer amortise it eight times. That is the same argument as this lesson's, at a scale where the dividend is
+real.
 
 **Tiling is not free.** Each `__syncthreads()` is a rendezvous for the whole block, and the double buffer exists so the rendezvous overlaps the next load. A tiled kernel with a barrier in the wrong place can be *slower* than the naive one - which is why the rung is measured rather than asserted.
 
@@ -162,7 +171,7 @@ Everything so far uses ordinary CUDA cores: one multiply-accumulate per thread p
 
 The cost is that the operands have to be in a **fragment**: an opaque, architecture-defined spread of a matrix across the 32 lanes of a warp. You do not index a fragment; you load it, use it in an `mma_sync`, and store it. The declarations are where that shape becomes visible:
 
-<!-- code: src/cuda/kernels/gemm_wmma.cu::gemm_f16_nt_kernel_t@e844591 -->
+<!-- code: src/cuda/kernels/gemm_wmma.cu::gemm_f16_nt_kernel_t@c1f34c6 -->
 ```cpp
     wmma::fragment<wmma::matrix_a, 16, 16, 16, __half, wmma::row_major> fa[4];
     wmma::fragment<wmma::matrix_b, 16, 16, 16, __half, wmma::col_major> fb[2];
@@ -182,7 +191,7 @@ At this point the ladder has all its pieces, and the last rung is the one an eng
 
 The decode sibling is the `__dp4a` loop you met in Lesson 2, with two accumulators per output - one dot product and one activation sum:
 
-<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_v2_multi@e844591 -->
+<!-- code: src/cuda/kernels/mmvq_multi.cu::q4_k_q8_mmvq_v2_multi@c1f34c6 -->
 ```cpp
                 #pragma unroll
                 for (int v = 0; v < 8; v++) {
@@ -216,7 +225,7 @@ The first version of this instrument had the loops the other way round and produ
 
 **The prefill family is not a bigger `__dp4a` loop; it is int8 tensor-core MMA.** The inner instruction of the engine's prefill GEMM at the pinned baseline is one PTX `mma`:
 
-<!-- code: src/cuda/kernels/common.cuh::mmq_mma_k32@e844591 -->
+<!-- code: src/cuda/kernels/common.cuh::mmq_mma_k32@c1f34c6 -->
 ```cpp
 static __device__ __forceinline__ void mmq_mma_k32(int* d, const int* a, const int* b) {
     asm volatile(
@@ -230,7 +239,7 @@ static __device__ __forceinline__ void mmq_mma_k32(int* d, const int* a, const i
 
 That name is the whole numeric contract: `m16n8k32` is a 16-token by 8-row output tile from a 32-element inner dimension, and `s8.s8.s32` multiplies int8 pairs into int32 accumulators. The kernel wraps the instruction in two levels of tiling - 64 tokens by 64 rows per block, two fragments each way per 32-k chunk - and hands two A fragments and two B fragments to it:
 
-<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@e844591 -->
+<!-- code: src/cuda/kernels/mmq_int8.cu::mmq_nt_kernel@c1f34c6 -->
 ```cpp
             #pragma unroll
             for (int nh = 0; nh < 2; nh++)
@@ -293,7 +302,7 @@ Both deviations are zero against a host reference built from the same bytes: the
 
 **The launch is a gate on the shape and the dtype.** The engine's prefill decision is not "bigger than a warp" but a short predicate over `nt`, the inner dimension, the tensor type and the device's capability:
 
-<!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@e844591 -->
+<!-- code: src/cuda/methods/dispatch.rs::matmul_f32_ptr_layout@c1f34c6 -->
 ```rust
         let small_m_gemm = crate::config::get().small_m_gemm && nt >= 2;
         if (nt >= 9 || small_m_gemm)
@@ -317,7 +326,7 @@ Both deviations are zero against a host reference built from the same bytes: the
 
 and the gate inside it is `mmq_active()`:
 
-<!-- code: src/cuda/methods/policy.rs::mmq_active@e844591 -->
+<!-- code: src/cuda/methods/policy.rs::mmq_active@c1f34c6 -->
 ```rust
     pub fn mmq_active(&self) -> bool {
         self.tier_mmq && Self::mmq_enabled()
@@ -333,8 +342,21 @@ Which gives the threshold the chapter asks for - the engine's table at the pinne
 |---|---|---|
 | 1 token, 1 request | `mmvq` (matrix-vector) | bandwidth-bound: read each weight once, use it once |
 | 2-8 tokens, one request | multi-token `mmvq` | the batch is below the MMA's 16-token M tile; the engine's gate is `nt >= 9`, and the instrument's M = 1 / M = 16 pair measures the unpack economy on its own loop, not this threshold |
-| 9 or more tokens (prefill) | `mmq` - int8 tensor-core MMA (`m16n8k32`, s8 x s8 -> s32) with a per-32-k-block f32 rescale; activation quantised to q8_0 once per launch, weight bytes read raw | enough reuse per load to hide the raw-byte staging behind the int8 MMA pipe, and M = 16 is the tile's floor |
+| 9 or more tokens (prefill) | `mmq` - int8 tensor-core MMA (`m16n8k32`, s8 x s8 -> s32) with a per-32-k-block f32 rescale; activation quantised to q8_0 once per GEMM, weights from the 48-byte padded plane when it is admitted and raw bytes otherwise | enough reuse per load to hide the raw-byte staging behind the int8 MMA pipe, and M = 16 is the tile's floor |
 | the escape hatch, not the scale path | `prefill_gemm_f16` (the f16 `wmma` GEMM of Lesson 4) | selected by `MINFER_MMQ=0` or by the gate above failing - never by "large enough" alone |
+
+**One kernel, three weight faces.** The `m16n8k32` body above is the same instruction at every rung of this lesson,
+but what it reads underneath has three forms at the baseline, and the shape of a number changes with them: the
+**raw** GGUF block (34 bytes for Q8_0, 144 for Q4_K) read in place; the **48-byte padded Q8_0 plane** (`q80_pad48`,
+#955) - the 34-byte block zero-padded to three 16-byte granules in a chunk-major layout, so the payload, the
+block start and a row stride are all 16-byte aligned and `cp.async`/`ldmatrix` are legal, which the plain 34-byte
+stride is not for half the rows; and **36-byte activation blocks** for the same GEMM (#977), the q8_0 activation
+without its unused sum term, quantised once per GEMM and since #1002 produced inside the RMSNorm/SwiGLU kernel
+rather than by a separate pass. The padded plane is a pure permutation of the raw one (its packing has a bijection
+test), it is default-on for the Q8_0 arm at the baseline, and every face keeps a raw fallback - which is why three
+layouts can live under one instruction without changing a token id. The nearby K-quant planes are governed by a
+narrower rule: a Q5_K `W_dsc` plane is admitted only for a MatMul consumer and stays opt-in (ADR-0085). Each
+optional plane is admitted by the free-memory rule of Chapter 17.
 
 The thresholds are not universal - they are properties of the machine, the dtype and the kernel, which is why compiling and timing your own ladder is the only way to get yours, and why the one above is the engine's to state, not this instrument's.
 

@@ -15,7 +15,10 @@ The chapter makes four claims, and each one is read rather than asserted:
      that ran.
   4. **Three different refusals, three different messages.** `--backend` is run three ways on this
      machine: an unknown name, a name that exists but is not compiled in, and a compiled-in backend
-     the machine cannot provide. Their exact text and exit codes are recorded.
+     the machine cannot provide. Which backend plays which role is a build fact, so the cases are
+     discovered from the answers (the first two are always there when any device backend exists; the
+     third needs a build with a device backend compiled in and its device hidden). Their exact text
+     and exit codes are recorded.
 
       python3 scripts/dispatch.py BINARY MODEL --minfer /tmp/mf16 --out facts/dispatch.json
 """
@@ -120,20 +123,38 @@ def support_tests(minfer, target_dir):
 
 
 def refusals(binary, model):
-    """The three refusals, run for real: each returns its own message and its own exit code."""
-    cases = [
-        ("unknown name", ["--backend", "foo"]),
-        ("known but not compiled", ["--backend", "cuda"]),
-        ("compiled but unavailable", ["--backend", "metal"]),
-    ]
-    out = []
-    for label, args in cases:
-        env = {**os.environ, "MINFER_DISABLE_MPS": "1"}
-        proc = shell([str(binary), *args, "-n", "1", str(model), "hi"], env=env)
+    """The refusals, run for real: each returns its own message and its own exit code.
+
+    Which device backend holds which role is a build fact - on macOS Metal is compiled in and CUDA is
+    not; on a Linux box with `--features cuda` it is the other way round - so the cases are discovered
+    from the engine's own wording rather than assumed: an unknown name, a known name that is not
+    compiled into this build, and a compiled-in backend whose device is hidden for the run.
+    """
+    env = {**os.environ, "MINFER_DISABLE_MPS": "1", "CUDA_VISIBLE_DEVICES": ""}
+
+    def probe(args):
+        proc = shell([str(binary), *args, "-n", "1", str(model)], env=env)
         lines = [l for l in (proc.stdout + proc.stderr).strip().split("\n") if l.strip()]
         err = next((l for l in lines if l.startswith("Error:") or "unknown backend" in l), lines[-1])
-        out.append({"case": label, "args": " ".join(args), "exit": proc.returncode,
-                    "message": err.strip()})
+        return proc.returncode, err.strip()
+
+    out = []
+    code, err = probe(["--backend", "foo"])
+    out.append({"case": "unknown name", "args": "--backend foo", "exit": code, "message": err})
+    found = {}
+    for name in ("cuda", "metal"):
+        code, err = probe(["--backend", name])
+        if "unknown backend" in err:
+            continue
+        if "known but not compiled" in err:
+            found["known but not compiled"] = {"case": "known but not compiled", "args": f"--backend {name}",
+                                               "exit": code, "message": err}
+        elif "not available" in err:
+            found["compiled but unavailable"] = {"case": "compiled but unavailable", "args": f"--backend {name}",
+                                                  "exit": code, "message": err}
+    for case in ("known but not compiled", "compiled but unavailable"):
+        if case in found:
+            out.append(found[case])
     return out
 
 

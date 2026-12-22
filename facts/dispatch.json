@@ -2,7 +2,7 @@
  "artifact": "dispatch",
  "engine": {
   "version": "minfer v0.0.9",
-  "baseline": "e8445913064e2871ee3edb1582cb8af49e1c8cbd",
+  "baseline": "c1f34c68542fbb864a64fb4220d197ea2493a667",
   "binary": "minfer",
   "prompt": "The capital of France is",
   "steps": 3
@@ -125,7 +125,7 @@
   {
    "op": "QkvBiasRopeStore (mixed-quant decode)",
    "cpu": "no",
-   "metal": "no",
+   "metal": "yes",
    "cuda": "yes"
   },
   {
@@ -155,15 +155,15 @@
   },
   {
    "case": "known but not compiled",
-   "args": "--backend cuda",
+   "args": "--backend metal",
    "exit": 1,
-   "message": "Error: backend 'cuda' is known but not compiled into this build: the CUDA backend is compiled only with --features cuda"
+   "message": "Error: backend 'metal' is known but not compiled into this build: the Metal backend is compiled only on macOS with --features metal"
   },
   {
    "case": "compiled but unavailable",
-   "args": "--backend metal",
+   "args": "--backend cuda",
    "exit": 1,
-   "message": "Error: backend 'metal' is compiled in but not available on this machine: no Metal device, or MPS is unavailable (MINFER_DISABLE_MPS)"
+   "message": "Error: backend 'cuda' is compiled in but not available on this machine: no CUDA device is available, or CUDA is disabled (MINFER_DISABLE_CUDA)"
   }
  ],
  "assignment": {
@@ -192,8 +192,8 @@
   "boundary_bytes_f32": 121856,
   "boundary_bytes_f16": 60928
  },
- "machine": "Darwin 27.2.0, arm64",
- "invocation": "python3 scripts/dispatch.py /Users/yusiwen/git/mine/minfer/target/release/minfer /Users/yusiwen/.cache/myfer/qwen2.5-0.5b-instruct-q4_k_m.gguf --minfer /Users/yusiwen/git/mine/minfer --out facts/dispatch.json",
+ "machine": "Linux 7.0.0-1027-nvidia, aarch64",
+ "invocation": "python3 scripts/dispatch.py /home/yusiwen/git/minfer/target/release/minfer /home/yusiwen/.cache/minfer/models/hf/Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf --minfer /home/yusiwen/git/minfer --out facts/dispatch.json",
  "summary": {
   "backends_in_id_space": 3,
   "priority_order": [
@@ -203,7 +203,7 @@
   ],
   "doc_rows": 18,
   "cpu_yes_rows": 14,
-  "metal_no_rows": 3,
+  "metal_no_rows": 2,
   "splits": 1,
   "cross_split_edges": 0,
   "refusals_recorded": 3,

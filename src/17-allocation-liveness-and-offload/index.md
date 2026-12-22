@@ -59,7 +59,7 @@ allocates a byte on a device - will this fit - and what it does when the device 
 
 `alloc_graph` runs on every graph (re)build, and its doc comment draws the line everything else follows:
 
-<!-- code: src/graph/alloc.rs::alloc_graph@e844591 -->
+<!-- code: src/graph/alloc.rs::alloc_graph@c1f34c6 -->
 ```rust
     /// Runs on every graph (re)build: previous liveness buffers are released
     /// back to their pools, while **persistent regions (KV cache) survive** —
@@ -106,7 +106,7 @@ charged the KV region to the arena would count it twice on every rebuild.
 
 Here is the whole algorithm, from the same function:
 
-<!-- code: src/graph/alloc.rs::liveness@e844591 -->
+<!-- code: src/graph/alloc.rs::liveness@c1f34c6 -->
 ```rust
         // The scheduler executes nodes in BUILD order (node id order — the
         // builder appends sources before consumers), so liveness must use the
@@ -159,7 +159,7 @@ obvious, and each one was a bug:
    parent must therefore stay alive as long as any reader of the view, so its `last_use` is pushed forward
    *through* the view:
 
-<!-- code: src/graph/alloc.rs::extend_through_views@e844591 -->
+<!-- code: src/graph/alloc.rs::extend_through_views@c1f34c6 -->
 ```rust
 /// Returns the nodes whose liveness actually grew (in walk order, the node
 /// first), so the caller can keep the pool's own deadline in step: `buf_alive`
@@ -194,7 +194,7 @@ something unrelated makes it likely.
 A real allocator does not hand out bytes; it hands out **size classes**. On this engine the ladder is a 1 KiB
 floor, powers of two up to 16 KiB, then 16 KiB steps:
 
-<!-- code: src/graph/allocplan.rs::class_size@e844591 -->
+<!-- code: src/graph/allocplan.rs::class_size@c1f34c6 -->
 ```rust
 /// The size class `elems` is rounded up to.
 ///
@@ -228,7 +228,7 @@ seven. It is also why the pool's high-water mark is not the peak live set - clas
 two buffers of different classes cannot share even when their live intervals never overlap. The allocator reports
 those numbers itself, per backend:
 
-<!-- code: src/graph/alloc.rs::memory_report@e844591 -->
+<!-- code: src/graph/alloc.rs::memory_report@c1f34c6 -->
 ```rust
     /// E4's accounting for one backend: what is resident, what is live, the peak, and the
     /// budget the allocator checks against.
@@ -241,12 +241,14 @@ those numbers itself, per backend:
             idle_slots += ids.len();
             reserved_classes += 1;
         }
+        let weights_bytes = self.weights_bytes(backend);
+        let pool_bytes = self.pool_bytes.get(&backend).copied().unwrap_or(0);
         MemoryReport {
-            weights_bytes: self.weights_bytes(backend),
-            pool_bytes: self.pool_bytes.get(&backend).copied().unwrap_or(0),
+            weights_bytes,
+            pool_bytes,
             live_bytes: self.live_bytes.get(&backend).copied().unwrap_or(0),
             peak_live_bytes: self.peak_bytes.get(&backend).copied().unwrap_or(0),
-            budget: self.memory_budget(backend),
+            budget: self.memory_budget(backend, weights_bytes, pool_bytes),
             idle_slots,
             reserved_classes,
         }
@@ -273,15 +275,36 @@ count, is what creates fragmentation.**
 The KV and the arena are what the host holds; the weights are what a device must hold, and they do not always fit.
 The engine's answer separates three states - a measurement, a failed query, and no device at all:
 
-<!-- code: src/graph/allocplan.rs::budget_decision@e844591 -->
+<!-- code: src/graph/allocplan.rs::budget_decision_accounted@c1f34c6 -->
 ```rust
+/// Resolve a backend's activation budget from an explicit override and the device's
+/// own memory answer, for callers that have no resident-weight term to charge.
+///
+/// A thin wrapper over [`budget_decision_accounted`] with `resident_weights = 0`,
+/// `pooled_bytes = 0` and `remaining_free = false`, preserving the pre-#1038
+/// signature for the pure tests and the Metal suite. The E4 gate calls
+/// `budget_decision_accounted` directly because it knows the backend and its
+/// resident bytes.
+pub fn budget_decision(explicit: Option<usize>, mem: &DeviceMemory) -> BudgetDecision {
+    budget_decision_accounted(explicit, mem, 0, 0, false)
+}
+
 /// Resolve a backend's activation budget from an explicit override and the device's
 /// own memory answer. Pure, so the whole mapping is unit-tested with no device.
 ///
 /// The rules, in order:
 /// - an explicit `set_memory_budget` wins and is a measurement the caller chose; no note;
-/// - a **reported** free read keeps the pre-existing default, three quarters of it
-///   (unchanged on the happy path, including a genuine `free == 0`);
+/// - a **working-set cap** (`Reported` with `remaining_free = false`, Metal) keeps the
+///   pre-existing default, three quarters of it:
+///   `weights + pooled + request <= cap * 3/4`;
+/// - a **remaining-free** read (`Reported` with `remaining_free = true`, CUDA) is
+///   already net of resident weights and persistent KV. Its envelope adds the resident
+///   weights back once and takes three quarters of `free + pooled` — `pooled` was
+///   deducted from `free` too, so adding it back keeps the envelope stable as the pool
+///   grows: `weights + pooled + request <= weights + (free + pooled) * 3/4`. The
+///   persistent KV stays counted once (it is inside `free`'s deduction, never added
+///   back). The caller supplies `remaining_free` from
+///   `Backend::reported_free_is_remaining()`;
 /// - a **failed** query is not a measurement: it falls back to weights-only accounting
 ///   (an unbounded activation budget) and carries a note naming the real error. Refusing
 ///   every allocation instead would turn a broken accounting query into a total outage
@@ -289,41 +312,39 @@ The engine's answer separates three states - a measurement, a failed query, and 
 ///   authority on whether memory exists;
 /// - no device state is unbounded and silent (a CUDA graph without device state is a
 ///   configuration error the assignment pass catches).
-pub fn budget_decision(explicit: Option<usize>, mem: &DeviceMemory) -> BudgetDecision {
-    if let Some(b) = explicit {
-        return BudgetDecision {
-            budget: Some(b),
-            note: None,
-        };
-    }
-    match mem {
+pub fn budget_decision_accounted(
+    explicit: Option<usize>,
+    mem: &DeviceMemory,
+    resident_weights: usize,
+    pooled_bytes: usize,
+    remaining_free: bool,
+) -> BudgetDecision {
+// ...
         DeviceMemory::Reported { free, .. } => BudgetDecision {
-            budget: Some(free / 4 * 3),
-            note: None,
-        },
-        DeviceMemory::QueryFailed { code, name } => BudgetDecision {
-            budget: Some(usize::MAX),
-            note: Some(format!(
-                "the device free-memory query failed with {name} (code {code}); the E4 \
-                 activation gate has no measured budget for this backend, so it charges \
-                 weights only. The backend's own allocation is now the authority and will \
-                 report the real error if the context is unusable"
-            )),
-        },
-        DeviceMemory::NoDevice => BudgetDecision {
-            budget: None,
-            note: None,
-        },
-    }
+            budget: Some(if remaining_free {
+                // `free` is already net of resident weights, persistent KV and the
+                // pool; the envelope charges the weights once and gives activations
+                // three quarters of the pre-pool free bytes.
+                resident_weights.saturating_add(free.saturating_add(pooled_bytes) / 4 * 3)
+            } else {
+                free / 4 * 3
+            }),
+// ...
 }
 ```
 <!-- /code -->
 
-The doc comment above the function is this lesson in the engine's own words. A **reported** free read becomes
-three quarters of it, unchanged from the previous behaviour. A **failed** query is not a measurement: it falls
-back to weights-only accounting and carries a note naming the real error, because "refusing every allocation would
-turn a broken accounting query into a total outage of a device that may be perfectly usable". And no device state
-is unbounded and silent - it is `None`, and the assignment pass from Chapter 16 catches it.
+The doc comment above the function is this lesson in the engine's own words, and at the baseline it carries one
+distinction more than the three states: *what a reported free number means differs by backend*. Metal's
+`recommendedMaxWorkingSetSize` is a **cap** that resident weights are charged against; CUDA's `cudaMemGetInfo` is
+what remains **after** resident weights, persistent KV and pooled buffers. The backend says which reading applies
+(`Backend::reported_free_is_remaining()`), and the envelope differs accordingly - a cap gives activations three
+quarters of it, a remaining-free read gives `weights + (free + pooled) * 3/4`, so the weights, the persistent KV
+and the pool are each counted exactly once. A **reported** read keeps the pre-existing default, three quarters. A
+**failed** query is not a measurement: it falls back to weights-only accounting and carries a note naming the real
+error, because "refusing every allocation would turn a broken accounting query into a total outage of a device
+that may be perfectly usable". And no device state is unbounded and silent - it is `None`, and the assignment
+pass from Chapter 16 catches it.
 
 That is Chapter 16's distinction one layer down: **an absent measurement and a measured zero are different
 facts**, and code that collapses them - the classic `free.unwrap_or(0)` - turns a broken query into a refusal to
@@ -334,6 +355,37 @@ The offload decision itself - moving a prefix of layers to host memory - reads t
 feasibility gate and the auto-fit cannot disagree about the device's number. That is the only property worth
 testing here: two components that each ask the driver separately will eventually disagree, and the disagreement
 surfaces as an out-of-memory at the worst possible moment.
+
+**The same gate, one rung down: the planes that are not requirements.** Some device-side copies of the weights
+are caches, not prerequisites - the K-quant and Q8_0 pre-expanded planes, every consumer of which has a raw
+fallback, and the packed prefill's f16 staging plane, whose alternative route stages a tile at a time. Admitting
+them on "does it fit in total memory" is how a model that would fit turns into a full device; at the baseline
+each is admitted only against the *currently free* bytes, and must leave a reserve behind:
+
+<!-- code: src/graph/allocplan.rs::optional_plane_admitted@c1f34c6 -->
+```rust
+/// #1038: may an optional weight plane of `extra` bytes be registered when `free`
+/// bytes are currently free?
+///
+/// Keeps the pre-existing per-plane headroom (`extra / 4`) **and** a quarter of
+/// the currently-free bytes for the KV cache and activation pool. This is the
+/// fallback for direct registrations; a loader path charges planes against the
+/// per-load cap sized from the load-start free bytes (see
+/// `CudaState::begin_optional_plane_plan`). Pure, so the policy has pass/fail
+/// cases without a device.
+pub fn optional_plane_admitted(free: usize, extra: usize) -> bool {
+    free > extra
+        .saturating_add(extra / 4)
+        .saturating_add(free / OPTIONAL_PLANE_RESERVE_DIVISOR)
+}
+```
+<!-- /code -->
+
+The staging plane's rule has the same shape with its own divisor (`kv_stage_admitted`, one eighth of free), and
+a failed memory query is read as permission rather than refusal for the same reason the budget gate reads it as
+unknown: the allocation itself is the authority. The denominator is free and not total on purpose - on a
+unified-memory device a large page cache can leave far less than total free, and a reserve computed from total
+would promise memory the device does not have.
 
 ### Lesson 5 · Peak-memory prediction versus observation
 

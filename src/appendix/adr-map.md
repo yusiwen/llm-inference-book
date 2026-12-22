@@ -3,9 +3,9 @@
 > - **Status**: written - the table lists every ADR at the [pinned baseline](baseline.md) and the chapters that cite it; the arguments live in the chapters.
 > - **Rule of this book**: this page lists what the book's contract depends on. The arguments live in the chapters; the record lives here.
 
-minfer keeps **83 architecture decision records** (ADRs) in `docs/adr/`. An ADR is one page that says: here is a decision, here is what it rules out, here is what would make us revisit it. They are the project's most reusable artifact, because an engine is mostly a pile of decisions that were expensive to make and cheap to forget.
+minfer keeps **85 architecture decision records** (ADRs) in `docs/adr/`. An ADR is one page that says: here is a decision, here is what it rules out, here is what would make us revisit it. They are the project's most reusable artifact, because an engine is mostly a pile of decisions that were expensive to make and cheap to forget.
 
-The titles come from the ADR files at the pinned baseline, and the "used in" column is maintained from the chapters that cite each number. **36 of the 83 are cited somewhere in this book**; the rest govern parts of the project this book does not follow (tooling, packaging, the visualizer) and are left visible so the map does not pretend to be complete.
+The titles come from the ADR files at the pinned baseline, and the "used in" column is maintained from the chapters that cite each number. **38 of the 85 are cited somewhere in this book**; the rest govern parts of the project this book does not follow (tooling, packaging, the visualizer) and are left visible so the map does not pretend to be complete.
 
 | ADR | Title | Chapters that use it |
 |---|---|---|
@@ -92,6 +92,8 @@ The titles come from the ADR files at the pinned baseline, and the "used in" col
 | 0081 | 0081. A tensor's bytes are a backing handle plus a range, and the backing may be an owned buffer | - |
 | 0082 | 0082. The application layer is its own package, and the engine's four application features retire | 20 |
 | 0083 | 0083. A live share pins its donor's run, and a store may not write a lent prefix | 18 |
+| 0084 | 0084. A backend declares whether it can store a packed cell from the fused epilogue | 19 |
+| 0085 | 0085. The Q5_K dsc plane is admitted only for a MatMul consumer, and stays opt-in | 24 |
 ## How to read this page
 
 - A dash in the last column means the decision is real but this book never touches it. That is information about the book's scope, not a defect in the record.

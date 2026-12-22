@@ -42,7 +42,7 @@ instead when you did. Lesson 4 is that distinction, with three refusals reproduc
 The question is a method on the backend trait (`supports_op`, Chapter 15), and the *asking* is a walk over the
 registry in priority order. The walk is worth reading in full, because every rule this chapter states is in it:
 
-<!-- code: src/graph/alloc.rs::supports_for@e844591 -->
+<!-- code: src/graph/alloc.rs::supports_for@c1f34c6 -->
 ```rust
     /// F4: the device order is the registry's **priority** order, not a statement
     /// order in this function — Metal (300), CUDA (200), CPU (100) — and a backend
@@ -113,16 +113,17 @@ drifts from it:
 | `FusedQKV (decode)` | no | yes | yes |
 | `FusedFFN (decode)` | no | yes | yes |
 | `FusedQkvNorm (Qwen3 decode)` | no | yes | yes |
-| `QkvBiasRopeStore (mixed-quant decode)` | no | no | yes |
+| `QkvBiasRopeStore (mixed-quant decode)` | no | yes | yes |
 | `Scale, Softmax, BatchMatMul` | yes | no | no |
 
 18 documented rows; 14 accept the op on CPU, 4 refuse it. `supports_op` is what decides, and the engine's own test `support_table_matches_support_matrix_doc` fails when a column drifts from this table.
 <!-- /facts -->
 
 Note the shape of the asymmetries, because they are all deliberate: the fused decode ops (`FusedQKV`, `FusedFFN`,
-`FusedQkvNorm`) exist **only** on the devices, `QkvBiasRopeStore` only on CUDA, and one row is a *standing
-design limit* rather than a pending port - Metal cannot express a `View` with a non-zero element offset, because
-its kernels take a buffer and a length. That row is why the hand-written `Op::FusedFFN` stays on Metal.
+`FusedQkvNorm`) exist **only** on the devices, `QkvBiasRopeStore` is refused by the CPU and accepted by both
+devices (CUDA since D3-8, Metal since #844), and one row is a *standing design limit* rather than a pending port
+- Metal cannot express a `View` with a non-zero element offset, because its kernels take a buffer and a length.
+That row is why the hand-written `Op::FusedFFN` stays on Metal.
 
 The three tests behind that table were run for this chapter on this machine:
 
@@ -142,7 +143,7 @@ same trick as Chapter 10's identity gate - a rule enforced by the compiler rathe
 
 The registry holds two orders and they are not the same one:
 
-<!-- code: src/graph/registry.rs::Two orders@e844591 -->
+<!-- code: src/graph/registry.rs::Two orders@c1f34c6 -->
 ```rust
 //! ## Two orders, and the determinism rule
 //!
@@ -197,7 +198,7 @@ meaning, the *order* does, and the test is what stops a well-meaning edit from r
 
 Assignment writes a backend into every node. Then the scheduler cuts the graph into runs:
 
-<!-- code: src/graph/scheduler.rs::assign_backends@e844591 -->
+<!-- code: src/graph/scheduler.rs::assign_backends@c1f34c6 -->
 ```rust
     /// Assign every node to the best backend that supports it (capability
     /// driven via the allocator's backend registry).
@@ -280,7 +281,7 @@ round trip that costs more than the op it was optimising.
 
 A user names a backend with `--backend`. Three things can then be wrong, and the engine distinguishes all three:
 
-<!-- code: src/graph/registry.rs::NameError@e844591 -->
+<!-- code: src/graph/registry.rs::NameError@c1f34c6 -->
 ```rust
 /// Why a name could not be resolved. The two cases are deliberately distinct: a
 /// name that does not exist is always an error, and so is a name this build does
@@ -317,7 +318,7 @@ The compile-time case carries its own reason, because a compiled-out backend mus
 for CUDA on a macOS build names the feature flag rather than pretending the name is a typo. The runtime case is the
 third:
 
-<!-- code: src/graph/registry.rs::check_available@e844591 -->
+<!-- code: src/graph/registry.rs::check_available@c1f34c6 -->
 ```rust
 /// Startup stage 2: every **named** backend that is compiled in must also be
 /// usable on this machine. Run once the device layer is up, before the model is
@@ -356,27 +357,31 @@ So the rule is not "never fall back". It is:
 | `--backend cuda` on a build without CUDA | **refused** at startup | a build flag is a build fact; silently ignoring the request wastes a benchmark run |
 | `--backend metal` with no usable device | **refused** at startup, with the reason | you asked for a device; running somewhere else without saying so is the bug |
 
-All three refusals, run on this machine for this chapter, with their exit codes:
+All three refusals, run on this machine for this chapter - a CUDA build, with the device hidden for the device
+cases - with their exit codes:
 
 <!-- facts: dispatch.ds-refusals -->
 | Case | Command | Exit | Message |
 |---|---|---|---|
 | unknown name | `--backend foo` | 1 | Error: unknown backend 'foo'; known backends are: cpu, metal, cuda |
-| known but not compiled | `--backend cuda` | 1 | Error: backend 'cuda' is known but not compiled into this build: the CUDA backend is compiled only with --features cuda |
-| compiled but unavailable | `--backend metal` | 1 | Error: backend 'metal' is compiled in but not available on this machine: no Metal device, or MPS is unavailable (MINFER_DISABLE_MPS) |
+| known but not compiled | `--backend metal` | 1 | Error: backend 'metal' is known but not compiled into this build: the Metal backend is compiled only on macOS with --features metal |
+| compiled but unavailable | `--backend cuda` | 1 | Error: backend 'cuda' is compiled in but not available on this machine: no CUDA device is available, or CUDA is disabled (MINFER_DISABLE_CUDA) |
 <!-- /facts -->
 
-Two details in that table are worth more than the words. The third case is preceded by `MPS: not available, using
-CPU fallback` on the same run - those two lines are *both* correct: the device layer falls back, and the fence
-refuses. They answer different questions. And every case exits non-zero, which is what makes them usable in a
-script: a refusal that exits 0 is a warning, and a warning in a benchmark harness is a wrong number later.
+Two details in that table are worth more than the words. The third case is preceded by `CUDA: not available,
+using CPU fallback` on the same run - those two lines are *both* correct: the device layer falls back, and the
+fence refuses. They answer different questions. Which backend plays which role is a build fact rather than a
+property of the machine: here Metal is the name that exists but is not compiled in and CUDA the one compiled in
+whose device the run hides, and on a macOS build the two swap. And every case exits non-zero, which is what makes
+them usable in a script: a refusal that exits 0 is a warning, and a warning in a benchmark harness is a wrong
+number later.
 
 ### Lesson 5 · Ids as a contract
 
 The handle is a `u16` newtype with three constants, and the doc comment on the type says the only thing that
 matters about the number:
 
-<!-- code: src/graph/registry.rs::Backend@e844591 -->
+<!-- code: src/graph/registry.rs::Backend@c1f34c6 -->
 ```rust
 /// A registered backend, as a cheap index into the registry.
 ///
@@ -400,7 +405,7 @@ impl Backend {
 The number is persisted in exactly one place - the KV-session file, which stores a cache so a later run can resume
 from it:
 
-<!-- code: src/graph/kvsession.rs::tag_of@e844591 -->
+<!-- code: src/graph/kvsession.rs::tag_of@c1f34c6 -->
 ```rust
 /// The on-disk backend tag: the registry id, so the file format is the handle's
 /// id space and nothing else (F4). `backend_of_tag` is its inverse.
@@ -476,5 +481,5 @@ case is the one that will look like a scheduling bug for a week.
 - [x] Question 4: How do I know it is correct, and how do I know it is faster? (identity gate, measurement) - Correctness is determinism from stable ordering (never hash iteration), the compiler-enforced id contract, and the three refusal messages reproduced verbatim; speed is the boundary-copy price in Lesson 3 and the per-device payoffs that Chapters 24-25 measure. The chapter does not claim a speedup of its own; it makes the claim measurable on a named backend.
 
 <!-- facts: dispatch.provenance -->
-*`scripts/dispatch.py`; runs the engine's CLI three ways with an impossible or unavailable `--backend` value and records each refusal verbatim, runs the engine's own op-support contract tests, and reads the backend assignment out of the per-node trace of a real run; the registry ids, names and priorities are parsed from the pinned source, and the op-by-backend table from `docs/SUPPORT-MATRIX.md`; on **Darwin 27.2.0, arm64**; counts of nodes per backend and of contiguous same-backend runs, from one graph per phase; the refusals are exit codes and messages, compared as values, not summarised. Command: see [the provenance index](../appendix/provenance.md#dispatch). Raw numbers: `facts/dispatch.json`.*
+*`scripts/dispatch.py`; runs the engine's CLI three ways with an impossible or unavailable `--backend` value and records each refusal verbatim, runs the engine's own op-support contract tests, and reads the backend assignment out of the per-node trace of a real run; the registry ids, names and priorities are parsed from the pinned source, and the op-by-backend table from `docs/SUPPORT-MATRIX.md`; on **Linux 7.0.0-1027-nvidia, aarch64**; counts of nodes per backend and of contiguous same-backend runs, from one graph per phase; the refusals are exit codes and messages, compared as values, not summarised. Command: see [the provenance index](../appendix/provenance.md#dispatch). Raw numbers: `facts/dispatch.json`.*
 <!-- /facts -->

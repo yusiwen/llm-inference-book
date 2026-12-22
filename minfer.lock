@@ -9,16 +9,16 @@
 # report says so and the measurements page is updated.
 
 [baseline]
-commit = "e8445913064e2871ee3edb1582cb8af49e1c8cbd"
-short  = "e844591"
-describe = "v0.0.9-134-ge844591"
-date   = "2026-11-16"
-note   = "the KV sharing contract (a live share pins its donor's run, a store may not write a lent prefix) and the six measurement tests chapter 18 is built on"
+commit = "c1f34c68542fbb864a64fb4220d197ea2493a667"
+short  = "c1f34c6"
+describe = "v0.0.9-421-gc1f34c6"
+date   = "2026-12-21"
+note   = "the BPE merge loop becomes a compiled table replayed with a heap instead of rescans, and the CUDA Q8_0 prefill GEMM closes its gap through the padded plane, producer fusion and a device-chosen staging depth"
 
 [counts]
 # re-derived at the baseline by scripts/minfer-drift.py
-adrs = 83
-step_records = 110
-cuda_kernels = 108
-rust_lines = 109035
-tests = 758
+adrs = 85
+step_records = 201
+cuda_kernels = 115
+rust_lines = 121295
+tests = 812

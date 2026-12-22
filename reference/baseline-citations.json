@@ -1,7 +1,7 @@
 {
  "baseline": {
-  "commit": "e8445913064e2871ee3edb1582cb8af49e1c8cbd",
-  "ref": "e8445913064e2871ee3edb1582cb8af49e1c8cbd"
+  "commit": "c1f34c68542fbb864a64fb4220d197ea2493a667",
+  "ref": "c1f34c6"
  },
  "citations": [
   {
@@ -216,7 +216,8 @@
    "pages": [
     "appendix/home",
     "ch 22",
-    "ch 24"
+    "ch 24",
+    "ch 5"
    ],
    "path": "docs/CUDA-TECH-PRIMER.md",
    "resolved": true,
@@ -244,6 +245,7 @@
   },
   {
    "pages": [
+    "ch 27",
     "ch 4",
     "ch 5"
    ],
@@ -413,7 +415,8 @@
   },
   {
    "pages": [
-    "appendix/home"
+    "appendix/home",
+    "ch 26"
    ],
    "path": "docs/cuda_optimization_steps/77-verification-methodology.md",
    "resolved": true,
@@ -429,7 +432,8 @@
   },
   {
    "pages": [
-    "ch 22"
+    "ch 22",
+    "ch 5"
    ],
    "path": "docs/cuda_tutorial/01-gpu-mental-model.md",
    "resolved": true,
@@ -448,14 +452,6 @@
     "ch 25"
    ],
    "path": "docs/cuda_tutorial/05-kernels-attention-host.md",
-   "resolved": true,
-   "symbol": null
-  },
-  {
-   "pages": [
-    "ch 26"
-   ],
-   "path": "docs/cuda_tutorial/06-optimization-methods.md",
    "resolved": true,
    "symbol": null
   },
@@ -673,8 +669,7 @@
   },
   {
    "pages": [
-    "ch 24",
-    "ch 26"
+    "ch 24"
    ],
    "path": "src/cuda/methods/policy.rs",
    "resolved": true,
@@ -690,8 +685,7 @@
   },
   {
    "pages": [
-    "appendix/home",
-    "ch 26"
+    "appendix/home"
    ],
    "path": "src/device_tier.rs",
    "resolved": true,
@@ -875,8 +869,7 @@
   },
   {
    "pages": [
-    "appendix/home",
-    "ch 26"
+    "appendix/home"
    ],
    "path": "src/graph/cuda_backend.rs",
    "resolved": true,
@@ -1474,11 +1467,11 @@
   }
  ],
  "counts": {
-  "adrs": 83,
-  "cuda_kernels": 108,
-  "rust_lines": 109035,
-  "step_records": 110,
-  "tests": 758
+  "adrs": 85,
+  "cuda_kernels": 115,
+  "rust_lines": 121295,
+  "step_records": 201,
+  "tests": 812
  },
- "generated": "2026-11-17"
+ "generated": "2026-12-22"
 }

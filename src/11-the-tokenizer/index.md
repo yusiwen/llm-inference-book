@@ -121,59 +121,97 @@ that is the entire decision rule - no frequency counting at encode time, no look
 
 *Figure 11.1 - the merge loop on the marks of `" hello"`. Each round joins the pair with the lowest rank in the merge table; the violet outline marks the pair that won, and the count of units falls from six to one. The leading space is drawn as `_` because the byte-level mark for 0x20 is not printable in this font.*
 
-The engine's loop, in full:
+The engine's loop at the baseline is not a scan. The merge table is compiled once when the tokenizer loads:
+every operand and every result is interned to a `u32` symbol id, and a rule is keyed by the pair of ids - so the
+hot loop hashes two integers instead of cloning two strings.
 
-<!-- code: src/tokenizer.rs::bpe_encode@e844591 -->
+<!-- code: src/tokenizer.rs::BpeMerges@c1f34c6 -->
 ```rust
-fn bpe_encode(&self, token: &str) -> Vec<u32> {
-    // Split into characters
-    let mut word: Vec<String> = token.chars().map(|c| c.to_string()).collect();
-
-    loop {
-        // Find the best merge (lowest rank)
-        let mut best_rank: Option<usize> = None;
-        let mut best_idx: Option<usize> = None;
-
-        for i in 0..word.len().saturating_sub(1) {
-            let pair = (word[i].clone(), word[i + 1].clone());
-            if let Some(&rank) = self.merges.get(&pair) {
-                if best_rank.is_none() || rank < best_rank.unwrap() {
-                    best_rank = Some(rank);
-                    best_idx = Some(i);
-                }
-            }
-        }
-
-        if best_idx.is_none() {
-            break;
-        }
-
-        // Merge at best_idx
-        let idx = best_idx.unwrap();
-        let merged = format!("{}{}", word[idx], word[idx + 1]);
-        word.splice(idx..=idx + 1, std::iter::once(merged));
-    }
-
-    // Look up each merged piece; a piece with no token is emitted byte by
-    // byte (byte-level BPE maps every byte to a vocabulary entry — `load`
-    // refuses a vocabulary where that is not true, so this never drops
-    // bytes silently, unlike the old `unwrap_or(0)`).
-    let mut out = Vec::with_capacity(word.len());
-    for piece in &word {
-        match self.vocab.get(piece) {
-            Some(&id) => out.push(id),
-            None => out.extend(self.byte_fallback(piece)),
-        }
-    }
-    out
+/// The BPE merge table compiled for the encode loop (#1092).
+///
+/// The GGUF stores merges as `"left right"` strings, and the old table kept a
+/// `(String, String)` key and cloned both halves for every adjacent pair on
+/// every pass. Here each operand/result is interned once and the hot loop only
+/// looks up a pair of `u32` symbol ids. `symbol_ids` is kept so the synthetic
+/// tokenizers in the unit tests can still call `insert` after construction.
+///
+/// A symbol is any string that appears as a merge operand or a merge result.
+/// The merge loop starts from single characters, so a character that appears in
+/// no merge rule cannot participate in a merge: `char_symbols` is also the
+/// complete initial alphabet.
+#[derive(Clone, Default)]
+pub struct BpeMerges {
+    /// Symbol id → text.
+    symbols: Vec<Arc<str>>,
+    /// Text → symbol id, for insertion.
+    symbol_ids: HashMap<Arc<str>, u32>,
+    /// Single-character symbols: the only possible initial symbols of a merge.
+    char_symbols: HashMap<char, u32>,
+    /// `(left << 32) | right` → rank and merged symbol.
+    rules: HashMap<u64, MergeRule>,
 }
 ```
 <!-- /code -->
 
-That is O(n^2) in the piece length and it is the production path, not a reference kept for tests: pieces are
-short (one word, one run of digits, one symbol cluster), so n is small and the constant matters more than the
-asymptote. The piece is then looked up, and anything not in the vocabulary is emitted byte by byte - which is
-Lesson 4's subject.
+A *symbol* is any string that appears as a merge operand or a result, and the replay starts from single
+characters - so a character that is in no rule can never merge, and the encoder treats it as a hard boundary: it
+collects maximal runs of merge-able characters, replays each run, and emits anything else through the byte
+fallback. The replay is a doubly-linked list of symbol ids plus a min-heap of `(rank, left, right)` candidates.
+A merge touches only its two neighbouring pairs, and a candidate the merge invalidated is skipped when it
+surfaces:
+
+<!-- code: src/tokenizer.rs::merge_symbols@c1f34c6 -->
+```rust
+    /// Replay the merge rules over `symbols`.
+    ///
+    /// Candidates sit in a min-heap keyed `(rank, left, right)`: lowest rank
+    /// first, leftmost occurrence on a tie (the old scan kept the first index
+    /// whose rank was strictly lower). Entries are invalidated lazily: a pop
+    /// whose endpoints are gone, no longer adjacent, or whose pair no longer
+    /// has that rank is stale. A merge only touches its two neighbouring pairs,
+    /// so the whole piece is O(L log L) instead of the old O(L²).
+    fn merge_symbols(&self, symbols: &[u32]) -> Vec<u32> {
+        // ...
+
+        let mut heap: BinaryHeap<Reverse<(usize, usize, usize)>> = BinaryHeap::new();
+        for i in 0..n - 1 {
+            if let Some(rule) = self.rule(nodes[i].symbol, nodes[i + 1].symbol) {
+                heap.push(Reverse((rule.rank, i, i + 1)));
+            }
+        }
+
+        while let Some(Reverse((rank, left, right))) = heap.pop() {
+            if !nodes[left].alive || !nodes[right].alive {
+                continue;
+            }
+            if nodes[left].next != Some(right) || nodes[right].prev != Some(left) {
+                continue;
+            }
+            let Some(rule) = self.rule(nodes[left].symbol, nodes[right].symbol) else {
+                continue;
+            };
+            if rule.rank != rank {
+                continue;
+            }
+
+            nodes[left].symbol = rule.merged;
+            nodes[right].alive = false;
+            let next = nodes[right].next;
+            nodes[left].next = next;
+            if let Some(next) = next {
+                nodes[next].prev = Some(left);
+            }
+// ...
+    }
+```
+<!-- /code -->
+
+That is $O(n \log n)$ in the piece length, and it is the production path. Until #1092 it was the twenty-line
+scan this page used to quote: every round walked all adjacent pairs, cloned two strings per pair to key the
+table, and spliced the winner out, so one piece of length $n$ cost $O(n^2)$ lookups. The ids are unchanged
+between the two - a differential test replays exhaustive and deterministic-random pieces against the old scan,
+and the committed fixtures still match. The piece is then looked up, and anything not in the vocabulary is
+emitted byte by byte - which is Lesson 4's subject.
 
 Two fixtures make the point that a leading space is part of the token, not decoration:
 
@@ -205,14 +243,14 @@ ids.
 
 Two questions follow from that table, and neither is about correctness.
 
-**Where the loop runs.** The function above is a scalar scan with a hash-table lookup per adjacent pair, and
-nothing in it asks a device for anything: it is a host function, and the engine carries its tokenizer into
+**Where the loop runs.** The function above is irregular work - a hash lookup keyed by a pair of ids, a heap
+of candidates, pointer-chasing over a linked list - and nothing in it asks a device for anything: it is a host function, and the engine carries its tokenizer into
 the loop that builds the graph for a prompt (Chapter 20). That it belongs there is my judgement, and the
 reason is the loop's own character: a branch-heavy, irregular walk over a hash table is the work a device
 built for regular arithmetic is worst at, while a host core with a cache hierarchy is good at exactly it.
 
-**What it costs.** The loop rescans the piece after every join, so a piece of length $n$ costs $O(n^2)$ -
-and the honest objection is that a long prompt is never one piece. Both the objection and the answer are
+**What it costs.** This chapter's instrument rescans the piece after every join, so a piece of length $n$
+costs $O(n^2)$ - and the honest objection is that a long prompt is never one piece. Both the objection and the answer are
 measured, on the same 100,000 characters, by this chapter's instrument and by the reference implementation
 the model family ships with:
 
@@ -248,12 +286,18 @@ what a different algorithm looks like from outside. The reference library merges
 over adjacent pairs rather than rescanning after each join, and runs pieces on a thread pool (reported - the
 library's design; its source is not vendored here, so what this book measures is the shape, not the
 mechanism). A tokenizer whose per-piece cost is linear-ish keeps up with unbroken input; this chapter's
-twenty-line loop does not need to, because nothing in the fixture set reaches it.
+twenty-line loop does not need to, because nothing in the fixture set reaches it - and the engine no longer
+has the problem either.
 
-The loop is the engine's production path, not only this instrument's illustration of one: its cost in Rust is
-[minfer#1092](https://github.com/yusiwen/minfer/issues/1092), which carries the same sweep measured on the
-engine, and [this book's issue 13](https://github.com/yusiwen/llm-inference-book/issues/13) is the
-re-measurement this page owes when that ticket lands.
+The engine's own loop was the quadratic one until the baseline. [minfer#1092](https://github.com/yusiwen/minfer/issues/1092)
+measured `"a" * 8192` at 1.17 s and `"a" * 16384` at 4.69 s, and the fix that landed in `dfd269d` (merged as
+`c1f34c6`) replaced the scan with the compiled-table heap replay above. The engine's own cost gate then reports,
+on the same box and the same fixture set (reported - quoted from the engine's commit record and an ignored test,
+not measured by this book's instrument): the 8,192-character run 1.17 s -> **1.39 ms**; the 16,384-character run
+4.69 s -> **2.85 ms**, its 16384/8192 ratio falling from 4.00x to 2.04x; the 2,000-character unpunctuated
+Chinese run 642.3 ms -> **0.68 ms**, against a punctuated control at 3.83 ms -> 0.60 ms. Identical ids to the
+old loop are asserted on every one of those runs. Read the two columns honestly: this book's instrument is still
+the rescanning one and shows $O(n^2)$; the engine's is not, and the shape it reports is $n \log n$.
 
 A third mitigation in production tokenizers is a cache: a fragment's ids kept from the first time it was
 seen, so a word that recurs costs a lookup. It is in shipped code rather than folklore - HuggingFace
@@ -278,7 +322,7 @@ and the file names which one to use in a single string: `tokenizer.ggml.pre`, wh
 `qwen2`. The expression itself is not in the file. This is the first of the two things the file leaves out,
 and the engine carries it as an enum of dialects:
 
-<!-- code: src/tokenizer.rs::PreTokenizer@e844591 -->
+<!-- code: src/tokenizer.rs::PreTokenizer@c1f34c6 -->
 ```rust
 pub enum PreTokenizer {
     /// `qwen2` (aliases: `deepseek-r1-qwen`): Qwen2 / Qwen2.5 / Qwen3.
@@ -377,7 +421,7 @@ model than `Héllo` typed with a precomposed one - a difference the user cannot 
 
 The engine decides this from the pre-tokenizer family, because the file does not say:
 
-<!-- code: src/tokenizer.rs::Tokenizer::applies_nfc@e844591 -->
+<!-- code: src/tokenizer.rs::Tokenizer::applies_nfc@c1f34c6 -->
 ```rust
 /// Whether the input is normalized to NFC: true when the file's
 /// pre-tokenizer rule declares one (ADR-0044). SentencePiece has no rule, and
@@ -403,7 +447,7 @@ copying every prompt to satisfy a normalizer that will not change it is a waste 
 normalizer itself is a hand-written implementation - decomposition tables, canonical ordering by combining
 class, then recomposition - with a fast test in front of it:
 
-<!-- code: src/tokenizer/nfc.rs::needs_normalization@e844591 -->
+<!-- code: src/tokenizer/nfc.rs::needs_normalization@c1f34c6 -->
 ```rust
 /// Whether `input` can change under NFC at all: a character that decomposes
 /// (canonically), a combining mark that may need reordering, a conjoining jamo
@@ -492,7 +536,7 @@ the file, never inferred from its name* - and it is why the table above, not a s
 
 The engine scans for specials first, earliest position wins:
 
-<!-- code: src/tokenizer.rs::Tokenizer::encode@e844591 -->
+<!-- code: src/tokenizer.rs::Tokenizer::encode@c1f34c6 -->
 ```rust
 pub fn encode(&self, text: &str) -> Vec<u32> {
     let normalized = self.normalized(text);
@@ -534,7 +578,7 @@ Now the other half: what happens to a character that the merge loop cannot build
 vocabulary the answer is arithmetic - all 256 bytes have tokens, so any string can be represented exactly - and
 the engine verifies that at load time and refuses to run without it:
 
-<!-- code: src/tokenizer.rs::byte_fallback@e844591 -->
+<!-- code: src/tokenizer.rs::byte_fallback@c1f34c6 -->
 ```rust
 /// One token per byte of a byte-encoded piece.
 ///
@@ -595,7 +639,7 @@ what is special, exactly as the paragraph above argues.
 A file that declares no vocabulary at all is the third case, and the engine refuses text tokenization rather
 than inventing ids for it. The `decode_checked` entry point spells the refusal out:
 
-<!-- code: src/tokenizer.rs::Tokenizer::decode_checked@e844591 -->
+<!-- code: src/tokenizer.rs::Tokenizer::decode_checked@c1f34c6 -->
 ```rust
 pub fn decode_checked(&self, ids: &[u32]) -> Result<Vec<u8>, String> {
     if self.model == TokenizerModel::None {
@@ -662,7 +706,7 @@ can be split across two ids - the holdback example below is exactly that, four b
 A decoder that hands its bytes to the terminal as they arrive prints three invalid bytes, and the terminal shows
 replacement characters. The engine's holdback is a byte scanner and nothing more:
 
-<!-- code: src/tokenizer.rs::complete_utf8_prefix_len@e844591 -->
+<!-- code: src/tokenizer.rs::complete_utf8_prefix_len@c1f34c6 -->
 ```rust
 /// character boundary.
 ///
