@@ -387,6 +387,63 @@ unknown: the allocation itself is the authority. The denominator is free and not
 unified-memory device a large page cache can leave far less than total free, and a reserve computed from total
 would promise memory the device does not have.
 
+**One cap per load, not one check per plane.** The rule above answers "may this plane be registered now". A load
+registers dozens of planes for dozens of tensors, and a per-plane check against the *current* free bytes lets the
+first planes pass and then leaves the raw weights arriving behind them with no room - the reserve was counted per
+plane, not once for the load. So the loader path inverts the order and sizes one budget before the first
+registration:
+
+<!-- code: src/cuda/methods/weights.rs::begin_optional_plane_plan@e004e97 -->
+```rust
+    /// #1038: size the optional-plane budget for the load that just began.
+    ///
+    /// `raw_device_bytes` is the sum the loader will register as raw/padded
+    /// weights (including fused concat copies), from
+    /// `weight_reg::cuda_registered_weight_bytes`. The cap is the free device
+    /// bytes at load start minus those raw bytes minus a quarter of that free
+    /// memory as the reserve for the persistent KV and activation pool. A failed free-memory query
+    /// leaves the plan unset; `plane_budget_ok` then falls back to its per-plane
+    /// reserve check and reports the failed query itself.
+    pub fn begin_optional_plane_plan(&self, raw_device_bytes: usize) {
+        let (mut free, mut total) = (0usize, 0usize);
+        let rc = unsafe { cudaMemGetInfo(&mut free, &mut total) };
+        let plan = if rc == 0 {
+            let reserve = free / crate::graph::allocplan::OPTIONAL_PLANE_RESERVE_DIVISOR;
+            Some(crate::cuda::OptionalPlanePlan {
+                cap_bytes: free
+                    .saturating_sub(raw_device_bytes)
+                    .saturating_sub(reserve),
+                used_bytes: 0,
+                raw_bytes: raw_device_bytes,
+                reserve_bytes: reserve,
+                total_bytes: total,
+                free_start_bytes: free,
+            })
+        } else {
+            None
+        };
+        *self.optional_plane_plan.lock().unwrap() = plan;
+    }
+```
+<!-- /code -->
+
+`raw_device_bytes` is what the loader is about to register as raw or padded weights, measured from the GGUF index
+before anything lands on the device (`weight_reg::cuda_registered_weight_bytes`) - every on-device tensor at its
+registered size, q6_K's 224-byte row padding and the fused QKV/FFN concat copies included. So the cap is "free at
+load start, minus those raw weights, minus a quarter of the starting free bytes", and every plane registration is
+charged against it: `plane_budget_ok` adds `extra_bytes` to the plan's `used_bytes` and admits the plane only
+while `used + need <= cap` **and** the live free bytes still exceed the need. An early plane can therefore not
+make a later raw registration fail - the only thing the planes can exhaust is their own share, and the reserve
+that protects the persistent KV and activation pool survives whatever the planes do.
+
+The `else` branch is this chapter's rule about failed queries one level down: a `cudaMemGetInfo` that returns
+non-zero leaves the plan unset rather than reading its zeroed out-parameters as a cap of zero, the per-plane
+`optional_plane_admitted` above takes over as the fallback, and the failed query is named once instead of being
+mistaken for "not enough memory". A skip is recorded rather than silent: the first plane refused in a family
+prints the tensor, its need, `used` of `cap`, the raw bytes, the reserve and the current free, and the raw path
+serves that tensor. Each plane is also a ledger entry: `weights_bytes()` sums the ledger with the companion planes
+in it, so a plane is freed with the weight it was derived from and is never a leak that outlives the model.
+
 ### Lesson 5 · Peak-memory prediction versus observation
 
 <!-- no-code: this lesson is about the gap between two numbers, and only one of them comes from the engine. The engine's own ledger (`memory_report`) is quoted in lesson 3; the process's peak RSS is the kernel's number; the prediction between them is this book's model, and quoting a function here would suggest the engine produced all three. -->
@@ -465,7 +522,7 @@ anything: decode's nodes all have the same shape, and that is the case where reu
 
 ## Reading
 
-- code: `src/graph/alloc.rs`, `src/graph/allocplan.rs`, `src/graph/kvcache.rs` at the book's [pinned baseline](../appendix/baseline.md)
+- code: `src/graph/alloc.rs`, `src/graph/allocplan.rs`, `src/graph/kvcache.rs`, `src/cuda/methods/weights.rs::begin_optional_plane_plan` at the book's [pinned baseline](../appendix/baseline.md)
 - docs: `docs/MEMORY-POLICY-DESIGN.md` (the accounting and the budget question), `docs/ARCHITECTURE.md` §"Memory"
 - [roofline] Williams, Waterman and Patterson, *Roofline: an insightful visual performance model for multicore architectures* (CACM, 2009)
 - [paged-attention] Kwon et al., *Efficient Memory Management for Large Language Model Serving with PagedAttention* (SOSP 2023)
